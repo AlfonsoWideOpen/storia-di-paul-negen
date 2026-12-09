@@ -1,0 +1,2000 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f3faff">
+<meta name="description" content="Una piccola storia interattiva per OOO Fest.">
+<title>Storia di Paul, il pallino che andò a lavorare</title>
+<style>
+/* =========================================================
+   PALETTE OBBLIGATORIA: solo blu #f3faff e bianco #02123f
+   (più trasparenze degli stessi due colori).
+   I valori vengono sovrascritti da CONFIG.colors via JS.
+   ========================================================= */
+:root{
+  --blue:#f3faff;
+  --white:#02123f;
+  --blue-rgb:243,250,255;
+  --white-rgb:2,18,63;
+  --font:-apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+/* L'esperienza ha una palette di brand fissa: identica in tema chiaro e scuro */
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){ --blue:#f3faff; --white:#02123f; }
+}
+:root[data-theme="dark"]{ --blue:#f3faff; --white:#02123f; }
+
+*,*::before,*::after{ box-sizing:border-box; }
+html{ scroll-padding-top:env(safe-area-inset-top,0px); }
+html,body{ height:100%; margin:0; }
+body{
+  background:var(--blue); color:var(--white);
+  font-family:var(--font);
+  overflow:hidden; overscroll-behavior:none;
+  -webkit-user-select:none; user-select:none;
+  -webkit-touch-callout:none;
+  -webkit-tap-highlight-color:transparent;
+  -webkit-font-smoothing:antialiased;
+}
+#safe{ position:fixed; top:0; left:0; width:0; height:0; visibility:hidden; pointer-events:none;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px); }
+
+/* Colonna dell'esperienza: a tutto schermo su smartphone, centrata su desktop */
+#app{
+  position:fixed; top:0; bottom:0; left:50%;
+  width:min(100%, 480px); transform:translateX(-50%);
+  overflow:hidden; touch-action:none;
+  background:var(--blue);
+}
+#stage{ position:absolute; inset:0; width:100%; height:100%; display:block; touch-action:none; }
+
+/* ---------- Testi narrativi ---------- */
+#copy{
+  position:absolute; z-index:3; pointer-events:none; text-align:center;
+  top:calc(env(safe-area-inset-top,0px) + 58px); left:22px; right:22px;
+}
+#copy .layer{ position:absolute; top:0; left:0; right:0; transition:opacity .3s ease, transform .35s ease; }
+#copy .layer.leave{ opacity:0; transform:translateY(-10px); }
+.ln{ margin:0; opacity:0; transform:translateY(14px);
+  transition:opacity .4s cubic-bezier(.2,.8,.2,1), transform .6s cubic-bezier(.34,1.56,.64,1);
+  text-wrap:balance; }
+.ln.in{ opacity:1; transform:none; }
+.ln.big { font-size:clamp(25px,7.2vw,38px); font-weight:800; letter-spacing:-.025em; line-height:1.08; margin-bottom:.18em; }
+.ln.mid { font-size:clamp(19px,5.4vw,26px); font-weight:700; letter-spacing:-.015em; line-height:1.15; margin-bottom:.22em; }
+.ln.huge{ font-size:clamp(36px,11.5vw,60px); font-weight:900; letter-spacing:-.04em; line-height:.98; margin-bottom:.14em; }
+.ln.hint{ display:table; margin:12px auto 0; font-size:14px; font-weight:700; letter-spacing:.01em;
+  padding:7px 14px; border:1.5px solid rgba(var(--white-rgb),.55); border-radius:999px; }
+
+#brandTag{ position:absolute; left:0; right:0; z-index:2; text-align:center; pointer-events:none;
+  bottom:calc(env(safe-area-inset-bottom,0px) + 20px);
+  font-size:12px; font-weight:700; letter-spacing:.06em;
+  color:rgba(var(--white-rgb),.72); opacity:0; transition:opacity .6s ease; }
+#brandTag.show{ opacity:1; }
+
+/* ---------- Pulsante audio ---------- */
+#soundBtn{ position:absolute; z-index:10; top:calc(env(safe-area-inset-top,0px) + 8px); right:8px;
+  width:44px; height:44px; border:0; border-radius:50%; padding:0; background:transparent;
+  color:var(--white); display:grid; place-items:center; cursor:pointer; transition:color .3s ease; }
+#soundBtn.dark{ color:var(--blue); }
+#soundBtn .off{ display:none; }
+#soundBtn.muted .on{ display:none; }
+#soundBtn.muted .off{ display:inline; }
+
+/* ---------- Editor di disegno (scena 3) ---------- */
+#pad{ position:absolute; z-index:4; border-radius:20px; background:var(--white); overflow:hidden;
+  opacity:0; transform:scale(.94); pointer-events:none; touch-action:none;
+  transition:opacity .35s ease, transform .5s cubic-bezier(.34,1.56,.64,1); }
+#pad.show{ opacity:1; transform:none; pointer-events:auto; }
+#pad.instant{ transition:none; }
+#padCanvas{ width:100%; height:100%; display:block; touch-action:none; cursor:crosshair; }
+#padBar{ position:absolute; z-index:4; display:flex; gap:10px; opacity:0; transform:translateY(10px);
+  pointer-events:none; transition:opacity .3s ease, transform .4s cubic-bezier(.2,.8,.2,1); }
+#padBar.show{ opacity:1; transform:none; pointer-events:auto; }
+#padNote{ position:absolute; z-index:4; margin:0; text-align:center; font-size:12px; font-weight:600; line-height:1.3;
+  color:rgba(var(--white-rgb),.7); opacity:0; pointer-events:none; transition:opacity .3s ease; }
+#padNote.show{ opacity:1; pointer-events:auto; }
+#padNote a{ color:inherit; text-underline-offset:2px; }
+button{ font-family:var(--font); cursor:pointer; }
+.ghost{ height:50px; padding:0 16px; border-radius:999px; background:transparent; color:var(--white);
+  border:1.5px solid rgba(var(--white-rgb),.6); font-size:15px; font-weight:700; transition:opacity .2s, transform .15s; }
+.primary{ flex:1; height:50px; padding:0 20px; border-radius:999px; background:var(--white); color:var(--blue);
+  border:0; font-size:18px; font-weight:900; letter-spacing:-.01em; transition:opacity .2s, transform .15s; }
+.ghost:disabled,.primary:disabled{ opacity:.35; cursor:default; }
+.ghost:not(:disabled):active,.primary:not(:disabled):active{ transform:scale(.95); }
+
+/* ---------- Cursore volume (scena 4) ---------- */
+#slider{ position:absolute; z-index:4; left:50%; width:min(86%, 380px); height:60px;
+  bottom:calc(env(safe-area-inset-bottom,0px) + 11vh);
+  transform:translate(-50%, 12px); display:flex; align-items:center; gap:14px;
+  opacity:0; pointer-events:none; touch-action:none; cursor:pointer;
+  transition:opacity .35s ease, transform .45s cubic-bezier(.2,.8,.2,1); }
+#slider.show{ opacity:1; transform:translate(-50%,0); pointer-events:auto; }
+#slider .cap{ font-size:13px; font-weight:700; color:rgba(var(--white-rgb),.75); flex:none; }
+#slider .track{ position:relative; flex:1; height:6px; border-radius:3px; background:rgba(var(--white-rgb),.28); }
+#slider .fill{ position:absolute; left:0; top:0; bottom:0; width:0; border-radius:3px; background:var(--white); }
+#slider .thumb{ position:absolute; top:50%; left:0; width:30px; height:30px; border-radius:50%;
+  background:var(--white); transform:translate(-50%,-50%); }
+#slider .thumb.hinting::after{ content:""; position:absolute; inset:-8px; border-radius:50%;
+  border:2px solid rgba(var(--white-rgb),.7); animation:ringPulse 1.4s ease-out infinite; }
+@keyframes ringPulse{ from{ transform:scale(.7); opacity:1; } to{ transform:scale(1.5); opacity:0; } }
+
+/* ---------- Finale ---------- */
+#finale{ position:absolute; inset:0; z-index:6; display:none; background:var(--white); color:var(--blue);
+  overflow-y:auto; overscroll-behavior:contain; touch-action:pan-y; scrollbar-width:none; }
+#finale::-webkit-scrollbar{ display:none; }
+#finale.on{ display:block; }
+.finA{ position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+  padding:0 32px; text-align:center; transition:opacity .45s ease, transform .5s ease; }
+.finA.leave{ opacity:0; transform:translateY(-12px); pointer-events:none; }
+.finA p{ margin:0; letter-spacing:-.025em; line-height:1.1; opacity:0; transform:translateY(12px);
+  transition:opacity .5s ease, transform .7s cubic-bezier(.34,1.56,.64,1); }
+.finA p.in{ opacity:1; transform:none; }
+.fA1{ font-size:clamp(24px,7vw,34px); font-weight:800; margin-bottom:8px !important; }
+.fA2{ font-size:clamp(32px,9.5vw,48px); font-weight:900; }
+.paulDot{ position:relative; width:22px; height:22px; border-radius:50%; background:var(--blue); flex:none; }
+.paulDot::before,.paulDot::after{ content:""; position:absolute; top:40%; width:3px; height:3px; border-radius:50%; background:var(--white); }
+.paulDot::before{ left:27%; } .paulDot::after{ right:27%; }
+.paulDot.big{ width:30px; height:30px; margin-bottom:26px; transform:scale(0); }
+.paulDot.big::before,.paulDot.big::after{ width:4px; height:4px; }
+.paulDot.big.in{ animation:pop .65s cubic-bezier(.34,1.56,.64,1) forwards; }
+.finB{ display:none; min-height:100%; flex-direction:column; align-items:center; justify-content:center; text-align:center;
+  padding:calc(env(safe-area-inset-top,0px) + 70px) 28px calc(env(safe-area-inset-bottom,0px) + 26px); }
+.finB.on{ display:flex; }
+.rev{ opacity:0; transform:translateY(14px);
+  transition:opacity .55s ease var(--d,0ms), transform .7s cubic-bezier(.2,.8,.2,1) var(--d,0ms); }
+.finB.show .rev{ opacity:1; transform:none; }
+.finB .paulDot{ margin-bottom:20px; animation:idle 2.6s ease-in-out infinite; }
+.fOffer{ font-size:clamp(21px,6vw,28px); font-weight:800; letter-spacing:-.025em; line-height:1.15; margin:0 0 10px; max-width:20ch; }
+.fDesc{ font-size:15px; font-weight:500; line-height:1.4; margin:0 0 30px; color:rgba(var(--blue-rgb),.8); max-width:30ch; }
+.fAsk{ font-size:16px; font-weight:600; margin:0 0 12px; }
+.cta{ display:flex; align-items:center; justify-content:center; width:100%; max-width:340px; min-height:56px; padding:0 20px;
+  border-radius:999px; background:var(--blue); color:var(--white); font-size:15px; font-weight:800; letter-spacing:.04em;
+  text-decoration:none; }
+#igBtn{ gap:10px; text-align:center; }
+#igBtn svg{ width:20px; height:20px; flex:none; }
+.cta:active{ opacity:.85; }
+.outro{ margin-top:42px; padding-top:22px; border-top:1.5px solid rgba(var(--blue-rgb),.2); max-width:340px; }
+.o1{ font-size:20px; font-weight:800; letter-spacing:-.015em; margin:0 0 8px; }
+.o2{ font-size:15px; line-height:1.45; margin:0 0 8px; color:rgba(var(--blue-rgb),.85); }
+.o3{ font-size:15px; font-weight:800; margin:0; }
+.replay{ margin-top:22px; padding:10px 14px; border:0; background:none; color:rgba(var(--blue-rgb),.7);
+  font-size:14px; font-weight:600; text-decoration:underline; text-underline-offset:3px; }
+@keyframes pop{ 0%{transform:scale(0)} 60%{transform:scale(1.18)} 100%{transform:scale(1)} }
+@keyframes idle{ 0%,100%{transform:translateY(0) scale(1,1)} 40%{transform:translateY(-8px) scale(.95,1.05)}
+  55%{transform:translateY(-8px) scale(1,1)} 80%{transform:translateY(0) scale(1.1,.9)} 90%{transform:translateY(0) scale(1,1)} }
+
+/* ---------- Avviso orientamento ---------- */
+#rotate{ display:none; position:fixed; inset:0; z-index:50; background:var(--blue); color:var(--white);
+  flex-direction:column; align-items:center; justify-content:center; gap:18px; padding:24px; text-align:center;
+  font-family:var(--font); font-weight:700; font-size:18px; }
+#rotate .ph{ width:32px; height:54px; border:3px solid var(--white); border-radius:8px; animation:rot 2.2s ease-in-out infinite; }
+@keyframes rot{ 0%,30%{transform:rotate(90deg)} 60%,100%{transform:rotate(0)} }
+@media (orientation:landscape) and (max-height:500px) and (pointer:coarse){ #rotate{ display:flex; } }
+
+/* ---------- Focus e accessibilità ---------- */
+:focus-visible{ outline:2px solid var(--white); outline-offset:3px; }
+#finale :focus-visible{ outline-color:var(--blue); }
+:focus:not(:focus-visible){ outline:none; }
+@media (prefers-reduced-motion: reduce){
+  .ln{ transform:none !important; transition:opacity .3s ease; }
+  #copy .layer.leave{ transform:none; }
+  .rev{ transform:none !important; }
+  .finB .paulDot{ animation:none; }
+  #slider .thumb.hinting::after{ animation:none; }
+  #rotate .ph{ animation:none; }
+}
+</style>
+<!-- NEGEN_REBRAND_V5 --><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@400;500;600;700;800;900&display=swap" rel="stylesheet"><style>
+:root{--font:"Red Hat Display",Arial,sans-serif;--negen-navy:#02123f;--negen-blue:#1c86ff;--negen-green:#00d6a2;--negen-cyan:#53d2ed}
+body{background:#eef6fa;color:#02123f}
+#app{background:#fff;isolation:isolate;}
+#app::before,#app::after{content:"";position:absolute;z-index:-1;pointer-events:none;inset:-28% -47%;will-change:transform;transform-origin:50% 50%;}
+#app::before{background:radial-gradient(ellipse 52% 13% at 43% 29%,rgba(83,210,237,.27) 0%,rgba(83,210,237,.12) 48%,transparent 100%),radial-gradient(ellipse 17% 36% at 72% 45%,rgba(28,134,255,.13) 0%,rgba(83,210,237,.07) 58%,transparent 100%),radial-gradient(ellipse 36% 13% at 60% 70%,rgba(0,214,162,.15) 0%,transparent 100%);animation:negenDriftA 10s ease-in-out infinite alternate;}
+#app::after{background:radial-gradient(ellipse 49% 15% at 37% 76%,rgba(0,214,162,.20) 0%,rgba(0,214,162,.07) 60%,transparent 100%),radial-gradient(ellipse 18% 33% at 31% 50%,rgba(83,210,237,.16) 0%,rgba(28,134,255,.045) 65%,transparent 100%);animation:negenDriftB 13s ease-in-out infinite alternate;}
+@keyframes negenDriftA{0%{transform:translate3d(-9%,-7%,0) rotate(-23deg) scale(1.02,.92)}50%{transform:translate3d(4%,9%,0) rotate(-5deg) scale(1.09,1.08)}100%{transform:translate3d(13%,17%,0) rotate(19deg) scale(.96,1.04)}}
+@keyframes negenDriftB{0%{transform:translate3d(12%,9%,0) rotate(16deg) scale(1.08,.94)}50%{transform:translate3d(-3%,-5%,0) rotate(-13deg) scale(.97,1.07)}100%{transform:translate3d(-13%,-17%,0) rotate(-34deg) scale(1.07,.94)}}
+#copy .ln.big,#copy .ln.huge{font-weight:850;letter-spacing:-.045em;}
+#copy .ln.mid{font-weight:650;letter-spacing:-.02em;}
+.ln.hint{background:#ffffffa8;color:#02123f;border:1px solid #02123f29;box-shadow:0 3px 14px #02123f08;}
+#soundBtn,#soundBtn.dark{color:#02123f;background:#ffffffa8;border:1px solid #02123f18;}
+#brandTag{color:#02123f;font-size:10px;font-weight:700;letter-spacing:.045em;}
+#brandTag::before{content:"";display:block;width:105px;height:24px;margin:0 auto 10px;background:transparent url("data:image/png;base64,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") center/contain no-repeat;}
+#pad{border:1px solid #02123f22;box-shadow:0 8px 25px #02123f14;}
+.ghost{color:#02123f;border-color:#02123f35;background:#ffffffa8;}
+.primary{background:#02123f;color:#f3faff;}
+#slider .fill{background:linear-gradient(90deg,#00d6a2,#1c86ff);}
+#slider .thumb{background:#02123f;border:3px solid #f3faff;box-shadow:0 0 0 1px #02123f33,0 3px 10px #02123f22;}
+#finale{background:transparent;color:#02123f;}
+.finB::before{content:none;}
+.negen-signature{display:block;width:142px;height:auto;flex:none;margin:0 auto 24px;padding:0;border:0;border-radius:0;background:none;box-shadow:none;pointer-events:none;}
+.paulDot{background:linear-gradient(135deg,#53d2ed,#00d6a2);}
+.paulDot::before,.paulDot::after{background:#02123f;}
+.fDesc,.fAsk,.outro,.outro p,#finale button,#finale .replay{color:#02123f;}
+.outro{border-color:#02123f26;}
+.cta{background:#02123f;color:#f3faff;}
+#finale a:not(.cta){color:#02123f;}
+@media(prefers-reduced-motion:reduce){#app::before,#app::after{animation:none;}}
+
+#app{background:#fff;box-shadow:0 0 70px #02123f0a;}
+.fDesc,.outro .o2,.replay{color:#334664;}
+#finale .cta{color:#f3faff;}
+/* Finale: apparizione delicata, senza salto di scala. */
+.finA .paulDot.big{opacity:0;transform:scale(.88);}
+.finA .paulDot.big.in{animation:negenFinalDot .8s cubic-bezier(.2,.8,.2,1) forwards;}
+@keyframes negenFinalDot{from{opacity:0;transform:scale(.88)}to{opacity:1;transform:scale(1)}}
+@media(prefers-reduced-motion:reduce){.finA .paulDot.big.in{animation:negenFinalDot .3s ease forwards;}}
+</style></head>
+<body>
+<div id="safe" aria-hidden="true"></div>
+
+<main id="app" aria-label="Storia di Paul, il pallino che andò a lavorare">
+  <canvas id="stage" aria-hidden="true"></canvas>
+  <div id="copy" aria-live="polite"></div>
+  <div id="brandTag" aria-hidden="true"></div>
+
+  <div id="pad"><canvas id="padCanvas" role="img" aria-label="Area di disegno"></canvas></div>
+  <p id="padNote" aria-live="off"></p>
+  <div id="padBar">
+    <button id="btnUndo" class="ghost" type="button" disabled></button>
+    <button id="btnClear" class="ghost" type="button" disabled></button>
+    <button id="btnServe" class="primary" type="button" disabled></button>
+  </div>
+
+  <div id="slider" role="slider" tabindex="-1" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+    <span class="cap lo"></span>
+    <div class="track"><div class="fill"></div><div class="thumb"></div></div>
+    <span class="cap hi"></span>
+  </div>
+
+  <section id="finale" aria-live="polite">
+    <div id="finA" class="finA">
+      <div class="paulDot big"></div>
+      <p class="fA1"></p>
+      <p class="fA2"></p>
+    </div>
+    <div id="finB" class="finB"><img class="negen-signature rev" style="--d:0ms" alt="Negen" src="data:image/png;base64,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">
+      <div class="rev" style="--d:0ms"><div class="paulDot"></div></div>
+      <p class="fOffer rev" style="--d:80ms"></p>
+      <p class="fDesc rev" style="--d:220ms"></p>
+      <p class="fAsk rev" style="--d:460ms"></p>
+      <a id="igBtn" class="cta rev" style="--d:560ms" target="_blank" rel="noopener noreferrer">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false">
+          <rect x="3" y="3" width="18" height="18" rx="5"/>
+          <circle cx="12" cy="12" r="4"/>
+          <circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/>
+        </svg>
+        <span></span>
+      </a>
+      <div class="outro rev" style="--d:900ms">
+        <p class="o1"></p><p class="o2"></p><p class="o3"></p>
+      </div>
+      <button id="replay" class="replay rev" style="--d:1100ms" type="button"></button>
+    </div>
+  </section>
+
+  <button id="soundBtn" type="button" aria-label="Disattiva audio" aria-pressed="false">
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+      <path d="M3.5 9.2h3.8L12 5.3v13.4l-4.7-3.9H3.5z" fill="currentColor"/>
+      <path class="on" d="M15.5 8.6a4.8 4.8 0 0 1 0 6.8M18.2 6a8.6 8.6 0 0 1 0 12" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/>
+      <path class="off" d="M15.5 9.3l5 5.4M20.5 9.3l-5 5.4" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/>
+    </svg>
+  </button>
+</main>
+
+<div id="rotate" aria-live="polite"><div class="ph"></div><div>Gira il telefono in verticale</div></div>
+
+<script>
+'use strict';
+/* =====================================================================
+   STORIA DI PAUL, IL PALLINO CHE ANDÒ A LAVORARE
+   Prototipo interattivo per Negen × OOO Fest
+   ---------------------------------------------------------------------
+   Struttura del codice:
+     1. Configurazione (URL, testi, palette, durate, audio, Arkanoid)
+     2. Utility (easing, tween, timer annullabili, molle)
+     3. Audio (Web Audio API, suoni sintetizzati)
+     4. Paul (il personaggio) e il "mondo" condiviso tra le scene
+     5. UI di supporto (testi, cursore, editor)
+     6. Scene 1–7 + finale (macchina a stati)
+     7. Loop principale e gestione input
+   ===================================================================== */
+
+/* =====================================================================
+   1. CONFIGURAZIONE
+   ===================================================================== */
+
+const NEGEN_INSTAGRAM_URL = 'https://www.instagram.com/negen.ai/';
+
+// Raccolta dei disegni della colazione (scena 3).
+// Incolla qui l'indirizzo della "App web" di Google Apps Script (finisce con /exec).
+// Se resta vuoto, nessun disegno viene inviato e la nota sotto l'editor non compare.
+const DRAWINGS_ENDPOINT = '';
+// Facoltativo: link all'informativa privacy, mostrato accanto alla nota sotto l'editor.
+const PRIVACY_URL = '';
+
+const CONFIG = {
+  colors: { blue: '#f3faff', white: '#02123f' },   // unici due colori ammessi
+  audio: {
+    master: 0.85,   // volume generale dell'esperienza (0–1)
+    sfx: 1.0,       // moltiplicatore effetti
+    voice: 0.32     // volume massimo della "voce" di Paul (scena 4)
+  },
+  timing: {
+    pace: 1.0,      // moltiplica tutte le pause narrative (es. 0.8 = più veloce)
+    anim: 1.0       // moltiplica la durata delle animazioni
+  },
+  paul: { growAfterBreakfast: 1.24 },
+  cv: { countdown: 5 },                  // secondi della raffica di curriculum
+  arkanoid: {
+    blocks: 6,          // numero di blocchi (= numero di risposte)
+    cols: 3,            // colonne del muro
+    speed: 0.6,         // velocità della pallina in altezze-schermo al secondo
+    paddleWidth: 0.38,  // larghezza barra rispetto all'area di gioco
+    maxAngle: 58        // angolo massimo di rimbalzo sulla barra (gradi)
+  },
+  debug: false          // true = log degli eventi in console
+};
+
+const TEXTS = {
+  brandTag: 'Negen per OOO Fest',
+  s1: { intro: 'Questo è il pallino Paul', sleep: '…ma sta dormendo.', cta: 'Sveglialo piano.' },
+  s2: { a: 'Lui è Paul.', b: 'Oggi ha una missione:', c: 'trovare il suo posto nel mondo!',
+        cta: 'Dagli una spinta!', hint: 'Trascinalo verso l’alto', oops: 'Ops.', again: 'Ancora, più su!',
+        yes: 'Ora è davvero sveglio!', grumble: 'growl' },
+  s3: { a: 'Prima, però…', b: 'COLAZIONE!', cta: 'Disegnagli qualcosa da mangiare.', placeholder: 'disegna qui',
+        notice: 'I disegni vengono raccolti in forma anonima da Negen.', privacy: 'Informativa',
+        undo: 'Annulla', clear: 'Cancella', serve: 'Servi!', slurp: 'slurp!', chew: 'gnam' },
+  s4: { a: 'Per trovare lavoro…', b: 'Bisogna farsi sentire!', cta: 'Dai voce a Paul.', hint: 'Trascina il cursore',
+        more: 'Più forte!', lo: 'piano', hi: 'forte', tooMuch: 'Ok, forse un po’ troppo.', label: 'Volume della voce di Paul' },
+  s5: { a: 'Paul è pronto!', cta: 'MANDA I CURRICULUM!', hint: 'Tocca lo schermo, veloce!',
+        hurry: 'Presto! Il mercato è competitivo!', label: 'CV inviati',
+        result: n => `${n} curriculum ${n === 1 ? 'inviato' : 'inviati'}!` },
+  s6: { a: 'Sono arrivate le risposte!', cta: 'Aprile!', hint: 'Tocca una busta',
+        replies: [
+          "La sua figura non è in linea.",
+          "Cerchiamo un profilo più quadro.",
+          "Non copre i lati necessari.",
+          "Vogliamo esperienza a tutto tondo",
+          "Valutiamo candidati più solidi",
+          "Le faremo sapere."
+        ],
+        q: 'Non c’è posto per Paul?', a2: 'Allora se lo crea!' },
+  s7: { cta: 'FATTI SPAZIO, PAUL!', hint: 'Muovi la barra.', oops: 'Ops! Eccolo di nuovo.' },
+  fin: {
+    a1: 'Paul ha trovato il suo posto.', a2: 'Anzi, se l’è creato.',
+    offer: 'Questa piccola storia ti è stata offerta da Negen.',
+    desc: 'Soluzioni digitali per imprese e Pubblica Amministrazione.',
+    ask: 'Se ti va, seguici su Instagram.',
+    cta: 'SEGUI NEGEN SU INSTAGRAM',
+    o1: 'E adesso… fuori dall’ufficio!',
+    o2: 'Metti il telefono in silenzioso, blocca lo schermo e goditi OOO Fest.',
+    o3: 'Il resto succede dal vivo.',
+    replay: 'Rivedi la storia'
+  },
+  sound: { on: 'Disattiva audio', off: 'Attiva audio' }
+};
+
+/* =====================================================================
+   2. UTILITY
+   ===================================================================== */
+const $ = s => document.querySelector(s);
+const TAU = Math.PI * 2;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const rand = (a = 0, b = 1) => a + Math.random() * (b - a);
+const RM = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const FONT = '"Red Hat Display", Arial, sans-serif';
+
+const BLUE = CONFIG.colors.blue, WHITE = CONFIG.colors.white;
+function hexRgb(h) { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
+const BLUE_RGB = hexRgb(BLUE).join(','), WHITE_RGB = hexRgb(WHITE).join(',');
+const wa = a => `rgba(${WHITE_RGB},${a})`;   // bianco con opacità
+const ba = a => `rgba(${BLUE_RGB},${a})`;    // blu con opacità
+
+const Ease = {
+  linear: t => t,
+  inQuad: t => t * t,
+  outQuad: t => 1 - (1 - t) * (1 - t),
+  inCubic: t => t * t * t,
+  outCubic: t => 1 - Math.pow(1 - t, 3),
+  inOutCubic: t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2,
+  inOutSine: t => -(Math.cos(Math.PI * t) - 1) / 2,
+  outBack: t => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2); }
+};
+
+/* ---- Timer e tween legati al loop (si fermano se la pagina è in background).
+        Ogni sequenza ha un "runId": al riavvio tutto ciò che è pendente viene annullato. ---- */
+const CANCEL = Symbol('cancel');
+let runId = 0;
+const timers = [], tweens = [];
+
+function wait(ms) {
+  let res, rej;
+  const p = new Promise((a, b) => { res = a; rej = b; });
+  p.catch(() => {});
+  timers.push({ t: ms * CONFIG.timing.pace, res, rej, id: runId });
+  return p;
+}
+function tween(obj, to, dur, ease = Ease.outCubic, opt = {}) {
+  let res, rej;
+  const p = new Promise((a, b) => { res = a; rej = b; });
+  p.catch(() => {});
+  tweens.push({ obj, to, from: null, dur: Math.max(1, dur * CONFIG.timing.anim), t: -(opt.delay || 0), ease, onUpdate: opt.onUpdate, res, rej, id: runId });
+  return p;
+}
+function kill(obj) { for (let i = tweens.length - 1; i >= 0; i--) if (tweens[i].obj === obj) { const tw = tweens.splice(i, 1)[0]; tw.rej(CANCEL); } }
+function updateTimers(dt) {
+  for (let i = timers.length - 1; i >= 0; i--) {
+    const tm = timers[i];
+    if (tm.id !== runId) { timers.splice(i, 1); tm.rej(CANCEL); continue; }
+    tm.t -= dt;
+    if (tm.t <= 0) { timers.splice(i, 1); tm.res(); }
+  }
+}
+function updateTweens(dt) {
+  for (let i = tweens.length - 1; i >= 0; i--) {
+    const tw = tweens[i];
+    if (tw.id !== runId) { tweens.splice(i, 1); tw.rej(CANCEL); continue; }
+    tw.t += dt;
+    if (tw.t < 0) continue;
+    if (!tw.from) { tw.from = {}; for (const k in tw.to) tw.from[k] = tw.obj[k]; }
+    const p = clamp(tw.t / tw.dur, 0, 1), e = tw.ease(p);
+    for (const k in tw.to) tw.obj[k] = lerp(tw.from[k], tw.to[k], e);
+    if (tw.onUpdate) tw.onUpdate(e);
+    if (p >= 1) { tweens.splice(i, 1); tw.res(); }
+  }
+}
+/** Esegue una sequenza asincrona ignorando gli annullamenti dovuti al riavvio */
+function run(fn) { return fn().catch(e => { if (e !== CANCEL) console.error(e); }); }
+
+/** Molla smorzata: rende elastici scala, deformazioni, rimbalzi */
+class Spring {
+  constructor(v = 0, k = 200, d = 12) { this.v = v; this.target = v; this.vel = 0; this.k = k; this.d = d; }
+  set(v) { this.v = v; this.target = v; this.vel = 0; }
+  update(h) { const f = -this.k * (this.v - this.target) - this.d * this.vel; this.vel += f * h; this.v += this.vel * h; }
+}
+
+function rr(c, x, y, w, h, r) {
+  if (w < 0) { x += w; w = -w; } if (h < 0) { y += h; h = -h; }
+  r = Math.max(0, Math.min(r, w / 2, h / 2));
+  c.beginPath(); c.moveTo(x + r, y);
+  c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r);
+  c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath();
+}
+function lerpRect(a, b, t) { return { x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t), w: lerp(a.w, b.w, t), h: lerp(a.h, b.h, t) }; }
+function wrapText(c, text, maxW) {
+  const words = text.split(' '), lines = []; let line = '';
+  for (const w of words) { const t = line ? line + ' ' + w : w; if (c.measureText(t).width > maxW && line) { lines.push(line); line = w; } else line = t; }
+  if (line) lines.push(line); return lines;
+}
+
+/* ---- Misurazione: struttura semplice, nessun servizio esterno, nessun dato personale ---- */
+const Analytics = {
+  events: [],
+  track(name, data = {}) {
+    const ev = { name, t: Math.round(performance.now()), ...data };
+    this.events.push(ev);
+    window.dispatchEvent(new CustomEvent('paul:event', { detail: ev }));
+    if (CONFIG.debug) console.log('[paul]', ev);
+  }
+};
+window.PaulAnalytics = Analytics;   // per collegare in futuro un sistema di analytics
+const track = (n, d) => Analytics.track(n, d);
+
+/* =====================================================================
+   3. AUDIO — tutto sintetizzato con Web Audio API, nessun file esterno.
+   Il contesto viene creato solo dopo un gesto dell'utente.
+   ===================================================================== */
+const G4 = 392, A4 = 440, C5 = 523.25, D5 = 587.33, E5 = 659.25, G5 = 783.99, A5 = 880,
+      B5 = 987.77, C6 = 1046.5, D6 = 1174.66, E6 = 1318.5, G6 = 1567.98, A6 = 1760;
+const PENTA = [C5, D5, E5, G5, A5, C6, D6, E6, G6, A6];
+const PAUL_MOTIF = [G4, C5, E5];   // il motivo di Paul: tre note che cambiano carattere nelle scene
+
+const Sound = {
+  ctx: null, out: null, enabled: true, noiseBuf: null, loops: {},
+  init() {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    if (!this.ctx) {
+      try {
+        this.ctx = new AC();
+        this.out = this.ctx.createGain();
+        this.out.gain.value = this.enabled ? CONFIG.audio.master : 0;
+        const comp = this.ctx.createDynamicsCompressor();   // evita picchi fastidiosi
+        comp.threshold.value = -16; comp.knee.value = 12; comp.ratio.value = 4;
+        comp.attack.value = 0.004; comp.release.value = 0.2;
+        this.out.connect(comp); comp.connect(this.ctx.destination);
+        const len = this.ctx.sampleRate, buf = this.ctx.createBuffer(1, len, len), d = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+        this.noiseBuf = buf;
+        const s = this.ctx.createBufferSource(); s.buffer = this.ctx.createBuffer(1, 1, 22050);
+        s.connect(this.ctx.destination); s.start(0);   // sblocco iOS
+      } catch (e) { this.ctx = null; return; }
+    }
+    if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
+  },
+  setEnabled(on) {
+    this.enabled = on;
+    if (this.ctx) { const t = this.ctx.currentTime; this.out.gain.cancelScheduledValues(t); this.out.gain.setTargetAtTime(on ? CONFIG.audio.master : 0, t, 0.04); }
+    if (!on) this.stopAllLoops();
+  },
+  ok() { return !!(this.ctx && this.enabled); },
+  tone(freq, dur = 0.15, o = {}) {
+    if (!this.ok()) return;
+    try {
+      const c = this.ctx, t0 = c.currentTime + (o.delay || 0) + 0.01;
+      const osc = c.createOscillator(); osc.type = o.type || 'sine';
+      osc.frequency.setValueAtTime(freq, t0);
+      if (o.to) osc.frequency.exponentialRampToValueAtTime(Math.max(30, o.to), t0 + (o.glide || dur));
+      if (o.vib) { const l = c.createOscillator(), lg = c.createGain(); l.frequency.value = o.vib[0]; lg.gain.value = o.vib[1]; l.connect(lg); lg.connect(osc.frequency); l.start(t0); l.stop(t0 + dur + 0.1); }
+      const g = c.createGain(), v = Math.max(0.0002, (o.vol ?? 0.25) * CONFIG.audio.sfx), a = o.attack ?? 0.006;
+      g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(v, t0 + a);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + Math.max(a + 0.01, dur));
+      let n = osc;
+      if (o.lp) { const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = o.lp; f.Q.value = o.q || 0.7; osc.connect(f); n = f; }
+      n.connect(g); g.connect(this.out); osc.start(t0); osc.stop(t0 + dur + 0.05);
+    } catch (e) {}
+  },
+  noise(dur = 0.1, o = {}) {
+    if (!this.ok()) return;
+    try {
+      const c = this.ctx, t0 = c.currentTime + (o.delay || 0) + 0.01;
+      const s = c.createBufferSource(); s.buffer = this.noiseBuf; s.loop = true;
+      const f = c.createBiquadFilter(); f.type = o.type || 'bandpass';
+      f.frequency.setValueAtTime(o.f || 1200, t0); if (o.fTo) f.frequency.exponentialRampToValueAtTime(o.fTo, t0 + dur);
+      f.Q.value = o.q ?? 1;
+      const g = c.createGain(), v = Math.max(0.0002, (o.vol ?? 0.2) * CONFIG.audio.sfx), a = o.attack ?? 0.004;
+      g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(v, t0 + a); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      s.connect(f); f.connect(g); g.connect(this.out); s.start(t0, Math.random() * 0.5); s.stop(t0 + dur + 0.05);
+    } catch (e) {}
+  },
+  // suoni continui (trascinamento, tratto del disegno)
+  loopStart(name, kind) {
+    if (!this.ok() || this.loops[name]) return;
+    try {
+      const c = this.ctx, g = c.createGain(); g.gain.value = 0.0001; g.connect(this.out);
+      let src, f = c.createBiquadFilter();
+      if (kind === 'osc') { src = c.createOscillator(); src.type = 'triangle'; src.frequency.value = 200; f.type = 'lowpass'; f.frequency.value = 1500; }
+      else { src = c.createBufferSource(); src.buffer = this.noiseBuf; src.loop = true; f.type = 'bandpass'; f.frequency.value = 2600; f.Q.value = 0.9; }
+      src.connect(f); f.connect(g); src.start();
+      this.loops[name] = { src, g, f, kind };
+    } catch (e) {}
+  },
+  loopSet(name, o) {
+    const l = this.loops[name]; if (!l) return; const t = this.ctx.currentTime;
+    if (o.vol != null) l.g.gain.setTargetAtTime(Math.max(0.0001, o.vol * CONFIG.audio.sfx), t, 0.03);
+    if (o.freq != null && l.kind === 'osc') l.src.frequency.setTargetAtTime(o.freq, t, 0.03);
+  },
+  loopStop(name) {
+    const l = this.loops[name]; if (!l) return; const t = this.ctx.currentTime;
+    l.g.gain.setTargetAtTime(0.0001, t, 0.04); try { l.src.stop(t + 0.3); } catch (e) {}
+    delete this.loops[name];
+  },
+  stopAllLoops() { for (const k in this.loops) this.loopStop(k); }
+};
+
+/* Libreria dei suoni: ogni momento ha la sua variante del motivo di Paul */
+const Sfx = {
+  tap(i) { const f = PAUL_MOTIF[i] || E5; Sound.tone(f, 0.24, { vol: 0.22, to: f * 1.04 }); Sound.tone(f * 2, 0.08, { vol: 0.035 }); },
+  wake() { [G4, C5, E5, G5, C6].forEach((f, i) => Sound.tone(f, 0.3, { type: 'triangle', vol: 0.15, delay: i * 0.075, lp: 3000 })); },
+  jump() { Sound.tone(260, 0.18, { to: 620, vol: 0.14 }); },
+  plop() { Sound.tone(460, 0.09, { to: 190, vol: 0.16 }); },
+  boing(k = 1) { Sound.tone(300, 0.34, { type: 'triangle', to: 115, glide: 0.24, vol: 0.22 * k, vib: [18, 26] }); },
+  positive() { PAUL_MOTIF.forEach((f, i) => Sound.tone(f * 2, i === 2 ? 0.42 : 0.16, { type: 'triangle', vol: 0.16, delay: i * 0.09 })); Sound.tone(C6 * 2, 0.4, { vol: 0.04, delay: 0.18 }); },
+  rumble() { Sound.tone(82, 0.9, { type: 'sine', vol: 0.18, to: 54, glide: 0.75, attack: 0.09, vib: [5, 6] }); Sound.noise(0.65, { type: 'lowpass', f: 140, vol: 0.08, delay: 0.1, attack: 0.1 }); },
+  exclaim() { Sound.tone(C5, 0.1, { type: 'square', lp: 2000, vol: 0.08 }); Sound.tone(G5, 0.22, { type: 'square', lp: 2000, vol: 0.08, delay: 0.09 }); },
+  swish() { Sound.noise(0.18, { f: 1800, fTo: 600, q: 0.8, vol: 0.12 }); },
+  slurp() { Sound.noise(0.6, { f: 330, fTo: 2600, q: 3, vol: 0.22, attack: 0.05 }); Sound.tone(210, 0.55, { to: 900, vol: 0.11, attack: 0.05 }); },
+  chew(i) { Sound.noise(0.07, { type: 'lowpass', f: 700, vol: 0.3 }); Sound.tone(150 + i * 25, 0.07, { type: 'square', lp: 500, vol: 0.08 }); },
+  yum() { Sound.tone(G4, 0.22, { type: 'triangle', vol: 0.14, vib: [6, 8] }); Sound.tone(C5, 0.5, { type: 'triangle', vol: 0.15, delay: 0.17, vib: [6, 10] }); Sound.tone(E5, 0.55, { vol: 0.07, delay: 0.32 }); },
+  syllable(level, pitch, dur) { Sound.tone(pitch, dur, { type: level > 0.88 ? 'square' : 'triangle', vol: level * CONFIG.audio.voice, to: pitch * rand(0.85, 1.25), glide: dur, lp: 900 + level * 3000, attack: 0.012 }); },
+  send(k) { const f = PENTA[Math.min(k, PENTA.length - 1)]; Sound.tone(f, 0.1, { type: 'square', lp: 2800, vol: 0.075 }); Sound.noise(0.09, { type: 'highpass', f: 2600, vol: 0.07 }); },
+  tick(last) { Sound.tone(last ? 1400 : 1000, 0.05, { type: 'square', lp: 3500, vol: 0.06 }); },
+  tada() { [C5, E5, G5].forEach((f, i) => Sound.tone(f, 0.13, { type: 'square', lp: 2200, vol: 0.085, delay: i * 0.1 })); Sound.tone(C6, 0.75, { type: 'square', lp: 2200, vol: 0.09, delay: 0.3, to: C6 * 0.93, glide: 0.75, vib: [7, 12] }); },
+  notif() { Sound.tone(E6, 0.2, { vol: 0.11 }); Sound.tone(B5, 0.4, { vol: 0.11, delay: 0.13 }); },
+  envOpen() { Sound.noise(0.12, { type: 'highpass', f: 3500, vol: 0.12 }); Sound.tone(880, 0.06, { vol: 0.05, delay: 0.05 }); },
+  meh(i) { const f = 392 - i * 14; Sound.tone(f, 0.2, { type: 'triangle', vol: 0.1, to: f * 0.9 }); },
+  sad() { [E5, C5, A4].forEach((f, i) => Sound.tone(f, i === 2 ? 0.9 : 0.36, { type: 'triangle', vol: 0.15, delay: i * 0.34, to: i === 2 ? f * 0.95 : f, glide: 0.9, lp: 2400 })); },
+  build(i) { Sound.tone(170 + i * 32, 0.1, { type: 'square', lp: 800, vol: 0.12 }); Sound.noise(0.05, { type: 'lowpass', f: 900, vol: 0.12 }); },
+  resolve() { PAUL_MOTIF.forEach((f, i) => Sound.tone(f / 2, 0.2, { type: 'square', lp: 1400, vol: 0.1, delay: i * 0.07 })); Sound.tone(G4, 0.35, { type: 'square', lp: 1400, vol: 0.08, delay: 0.21 }); },
+  paddle() { Sound.tone(220, 0.17, { to: 450, glide: 0.07, vol: 0.2 }); },
+  wall() { Sound.tone(880, 0.035, { vol: 0.045 }); },
+  brick(k) { const f = PENTA[Math.min(k, PENTA.length - 1)]; Sound.tone(f, 0.38, { type: 'triangle', vol: 0.17 }); Sound.tone(f * 2, 0.12, { type: 'square', lp: 3000, vol: 0.035 }); Sound.noise(0.06, { f: 3000, vol: 0.08 }); },
+  launch() { Sound.tone(330, 0.15, { to: 660, vol: 0.13 }); },
+  respawn() { Sound.tone(520, 0.12, { to: 880, vol: 0.11 }); },
+  victory() { [C5, E5, G5, C6, E6].forEach((f, i) => Sound.tone(f, 0.17, { type: 'triangle', vol: 0.14, delay: i * 0.08 })); [C5, E5, G5, C6].forEach(f => Sound.tone(f, 1.2, { type: 'triangle', vol: 0.08, delay: 0.45, attack: 0.02 })); },
+  swell() { Sound.tone(196, 1.4, { to: 784, vol: 0.11, attack: 0.4 }); Sound.tone(392, 1.4, { to: 1568, vol: 0.04, attack: 0.5 }); },
+  ui() { Sound.tone(660, 0.06, { vol: 0.07 }); }
+};
+
+/* =====================================================================
+   4. PAUL E IL MONDO
+   ===================================================================== */
+const app = $('#app'), cvs = $('#stage'), ctx = cvs.getContext('2d');
+let DPR = 1, time = 0;
+const L = {};   // layout corrente
+
+const paul = {
+  x: 0, y: 0, r: 20, grow: 1, extraScale: 1,
+  scale: new Spring(1, 220, 14),     // pulsazioni, espansioni
+  sq: new Spring(0, 260, 11),        // squash & stretch
+  sqAngle: 0, rot: 0, ox: 0, oy: 0, alpha: 1, color: WHITE,
+  eyes: { mode: 'open', open: 1, lookX: 0, lookY: 0, bl: 1, blinkT: 3, blinkP: 0 }
+};
+const pr = () => paul.r * paul.grow;   // raggio "di base" di Paul (senza molle)
+
+function resetPaul() {
+  paul.r = L.R; paul.grow = 1; paul.extraScale = 1; paul.x = L.cx; paul.y = L.ground;
+  paul.scale.set(1); paul.sq.set(0); paul.sqAngle = 0; paul.rot = 0; paul.ox = paul.oy = 0; paul.alpha = 1;
+  Object.assign(paul.eyes, { mode: 'open', open: 1, lookX: 0, lookY: 0, bl: 1, blinkT: 3, blinkP: 0 });
+}
+function updatePaulEyes(dt) {
+  const e = paul.eyes;
+  e.blinkT -= dt;
+  if (e.blinkT <= 0) { e.blinkP = 0.16; e.blinkT = rand(2.2, 5); }
+  if (e.blinkP > 0) { e.blinkP = Math.max(0, e.blinkP - dt); const p = 1 - e.blinkP / 0.16; e.bl = Math.abs(p * 2 - 1); }
+  else e.bl = 1;
+}
+function drawPaul(c) {
+  if (paul.alpha <= 0.01) return;
+  const R = Math.max(0.5, paul.r * paul.grow * paul.extraScale * paul.scale.v);
+  const s = clamp(paul.sq.v, -0.42, 0.42) * (RM ? 0.5 : 1);
+  c.save();
+  c.globalAlpha = paul.alpha;
+  c.translate(paul.x + paul.ox, paul.y + paul.oy);
+  c.rotate(paul.sqAngle); c.scale(1 + s, 1 - s); c.rotate(-paul.sqAngle);
+  if (paul.color === WHITE) { const g = c.createLinearGradient(-R,-R,R,R); g.addColorStop(0,'#53d2ed'); g.addColorStop(1,'#00d6a2'); c.fillStyle=g; } else { c.fillStyle=paul.color; } c.beginPath(); c.arc(0,0,R,0,TAU); c.fill();
+  const eyeA = clamp((1.6 - paul.extraScale) / 0.5, 0, 1);
+  if (eyeA > 0 && paul.eyes.mode !== 'none') { c.globalAlpha = paul.alpha * eyeA; c.rotate(paul.rot); drawEyes(c, R); }
+  c.restore();
+}
+/** Occhi minimi: usati con moderazione per dare espressività al cerchio */
+function drawEyes(c, R) {
+  const e = paul.eyes, col = '#02123f';
+  const sz = Math.max(1.6, R * 0.12) * (e.mode === 'wide' ? 1.3 : 1);
+  const lx = clamp(e.lookX, -1, 1) * R * 0.2, ly = clamp(e.lookY, -1, 1) * R * 0.16;
+  const gap = R * 0.3, ey = -R * 0.08;
+  c.fillStyle = col; c.strokeStyle = col; c.lineCap = 'round'; c.lineWidth = Math.max(1.4, sz * 0.7);
+  for (const side of [-1, 1]) {
+    const x = side * gap + lx, y = ey + ly;
+    if (e.mode === 'closed') { c.beginPath(); c.arc(x, y - sz * 0.4, sz * 1.15, 0.2 * Math.PI, 0.8 * Math.PI); c.stroke(); }
+    else if (e.mode === 'happy') { c.beginPath(); c.arc(x, y + sz * 0.7, sz * 1.15, 1.2 * Math.PI, 1.8 * Math.PI); c.stroke(); }
+    else {
+      const op = clamp(e.open, 0, 1) * Math.max(0.1, e.bl);
+      c.beginPath(); c.ellipse(x, y, sz, Math.max(0.6, sz * op), 0, 0, TAU); c.fill();
+      if (e.mode === 'determined') { c.beginPath(); c.moveTo(x - side * sz * 1.1, y - sz * 1.5); c.lineTo(x + side * sz * 1.3, y - sz * 2.6); c.stroke(); }
+      if (e.mode === 'sad') { c.beginPath(); c.moveTo(x - side * sz * 1.1, y - sz * 2.6); c.lineTo(x + side * sz * 1.3, y - sz * 1.6); c.stroke(); }
+    }
+  }
+}
+
+/** Saltelli di Paul con anticipazione, arco e atterraggio elastico */
+async function hopTo(x1, y1, opt = {}) {
+  const hops = opt.hops || 1, dur = opt.dur || 420;
+  const x0 = paul.x, y0 = paul.y;
+  for (let i = 1; i <= hops; i++) {
+    const sx = lerp(x0, x1, (i - 1) / hops), sy = lerp(y0, y1, (i - 1) / hops);
+    const ex = lerp(x0, x1, i / hops), ey = lerp(y0, y1, i / hops);
+    const hh = (opt.h ?? Math.max(18, pr() * 1.5)) + Math.abs(ey - sy) * 0.35;
+    paul.sqAngle = 0; paul.sq.target = 0.2; await wait(90);
+    paul.sq.target = 0; paul.sq.vel -= 3.2;
+    const o = { t: 0 };
+    await tween(o, { t: 1 }, dur, Ease.linear, { onUpdate: () => {
+      const t = o.t; paul.x = lerp(sx, ex, Ease.inOutSine(t)); paul.y = lerp(sy, ey, t) - hh * 4 * t * (1 - t);
+    } });
+    paul.sq.vel += 4; if (opt.sound !== false) Sfx.plop();
+  }
+}
+
+/* Elementi persistenti tra le scene: il terreno e la piccola linea che diventerà la barra */
+const world = { groundW: 0, groundA: 0, deskX: 0, deskY: 0, deskW: 0, deskA: 0, deskT: 3 };
+function drawWorld(c) {
+  c.lineCap = 'round';
+  if (world.groundA > 0 && world.groundW > 0) {
+    const hw = L.W * 0.5 * world.groundW;
+    c.strokeStyle = wa(world.groundA); c.lineWidth = 2;
+    c.beginPath(); c.moveTo(L.cx - hw, L.ground); c.lineTo(L.cx + hw, L.ground); c.stroke();
+  }
+  if (world.deskA > 0 && world.deskW > 0) {
+    c.strokeStyle = wa(world.deskA); c.lineWidth = world.deskT;
+    c.beginPath(); c.moveTo(world.deskX - world.deskW / 2, world.deskY); c.lineTo(world.deskX + world.deskW / 2, world.deskY); c.stroke();
+  }
+}
+
+/* Piccoli effetti condivisi: scritte (visivo equivalente dei suoni), particelle, onde di tocco */
+const fx = { labels: [], parts: [], ripples: [] };
+function label(text, x, y, o = {}) { fx.labels.push({ text, x, y, size: o.size || 18, life: o.life || 0.9, rise: o.rise ?? 26, t: 0 }); }
+function ripple(x, y) { fx.ripples.push({ x, y, t: 0 }); }
+function updateFx(dt) {
+  for (const l of fx.labels) l.t += dt;
+  fx.labels = fx.labels.filter(l => l.t < l.life);
+  for (const p of fx.parts) { p.t += dt; p.vy += (p.g || 0) * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += (p.vr || 0) * dt; }
+  fx.parts = fx.parts.filter(p => p.t < p.life);
+  for (const r of fx.ripples) r.t += dt;
+  fx.ripples = fx.ripples.filter(r => r.t < 0.5);
+}
+function drawFx(c) {
+  for (const r of fx.ripples) { const p = r.t / 0.5; c.strokeStyle = wa((1 - p) * 0.5); c.lineWidth = 2; c.beginPath(); c.arc(r.x, r.y, 8 + p * 26, 0, TAU); c.stroke(); }
+  for (const p of fx.parts) {
+    const k = p.t / p.life; c.globalAlpha = 1 - k; c.fillStyle = WHITE;
+    c.save(); c.translate(p.x, p.y); c.rotate(p.rot);
+    if (p.shape === 'r') c.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); else { c.beginPath(); c.arc(0, 0, p.w / 2, 0, TAU); c.fill(); }
+    c.restore();
+  }
+  c.globalAlpha = 1;
+  c.textAlign = 'center'; c.textBaseline = 'middle';
+  for (const l of fx.labels) {
+    const p = l.t / l.life, a = p < 0.15 ? p / 0.15 : 1 - (p - 0.15) / 0.85;
+    const s = 0.6 + 0.4 * Ease.outBack(Math.min(1, p / 0.25));
+    c.globalAlpha = clamp(a, 0, 1); c.fillStyle = WHITE;
+    c.font = `800 ${Math.round(l.size * s)}px ${FONT}`;
+    c.fillText(l.text, l.x, l.y - l.rise * Ease.outCubic(p));
+  }
+  c.globalAlpha = 1;
+}
+
+/* =====================================================================
+   5. UI DI SUPPORTO
+   ===================================================================== */
+const Copy = {
+  el: $('#copy'), layer: null,
+  line(text, cls = 'big') {
+    if (!this.layer) { this.layer = document.createElement('div'); this.layer.className = 'layer'; this.el.appendChild(this.layer); }
+    const p = document.createElement('p'); p.className = 'ln ' + cls; p.textContent = text;
+    this.layer.appendChild(p); void p.offsetWidth; p.classList.add('in');
+    return p;
+  },
+  clear() { const l = this.layer; if (!l) return; this.layer = null; l.classList.add('leave'); setTimeout(() => l.remove(), 420); },
+  reset() { this.el.innerHTML = ''; this.layer = null; },
+  bottom() {
+    const a = app.getBoundingClientRect();
+    if (!this.layer) return this.el.getBoundingClientRect().top - a.top;
+    return this.layer.getBoundingClientRect().bottom - a.top;
+  }
+};
+
+/* Cursore del volume (scena 4): controlla SOLO l'audio interno dell'esperienza */
+const Slider = {
+  el: $('#slider'), fill: $('#slider .fill'), thumb: $('#slider .thumb'), track: $('#slider .track'),
+  value: 0, enabled: false, dragging: false, pid: null,
+  show(v) { this.set(v); this.el.classList.add('show'); this.el.tabIndex = 0; this.enabled = true; this.thumb.classList.add('hinting'); },
+  hide() { this.el.classList.remove('show'); this.el.tabIndex = -1; this.enabled = false; this.dragging = false; },
+  set(v) {
+    this.value = clamp(v, 0, 1);
+    this.fill.style.width = (this.value * 100) + '%';
+    this.thumb.style.left = (this.value * 100) + '%';
+    this.el.setAttribute('aria-valuenow', Math.round(this.value * 100));
+  },
+  fromX(clientX) { const r = this.track.getBoundingClientRect(); this.set((clientX - r.left) / r.width); this.thumb.classList.remove('hinting'); },
+  bind() {
+    const el = this.el;
+    el.addEventListener('pointerdown', e => { if (!this.enabled) return; e.preventDefault(); el.setPointerCapture(e.pointerId); this.pid = e.pointerId; this.dragging = true; this.fromX(e.clientX); });
+    el.addEventListener('pointermove', e => { if (!this.enabled || !this.dragging || e.pointerId !== this.pid) return; this.fromX(e.clientX); });
+    const end = e => { if (e.pointerId === this.pid) { this.dragging = false; this.pid = null; } };
+    el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+    el.addEventListener('keydown', e => {
+      if (!this.enabled) return;
+      if (e.key === 'ArrowRight' || e.key === 'ArrowUp') { this.set(this.value + 0.08); this.thumb.classList.remove('hinting'); e.preventDefault(); }
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') { this.set(this.value - 0.08); e.preventDefault(); }
+      if (e.key === 'End') { this.set(1); e.preventDefault(); }
+    });
+  }
+};
+
+/* =====================================================================
+   RACCOLTA DEI DISEGNI
+   Al tocco su «Servi!» il disegno viene inviato in background a uno script
+   Google Apps Script che lo salva come PNG in una cartella di Google Drive.
+   - Nessun dato personale, nessun cookie, nessun identificativo dell'utente.
+   - L'invio non blocca né rallenta mai l'esperienza: se fallisce, nessuno se ne accorge.
+   ===================================================================== */
+const DrawingsCollector = {
+  maxSide: 600,                                   // lato massimo del PNG salvato (px)
+  enabled() { return /^https:\/\/script\.google\.com\//.test(DRAWINGS_ENDPOINT); },
+  /** Disegna i tratti su un foglio bianco con tratto blu Negen e restituisce un PNG */
+  toPng(strokes, pad, lw) {
+    const k = Math.min(1, this.maxSide / Math.max(pad.w, pad.h));
+    const w = Math.max(1, Math.round(pad.w * k)), h = Math.max(1, Math.round(pad.h * k));
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    const c = cv.getContext('2d');
+    c.fillStyle = '#ffffff'; c.fillRect(0, 0, w, h);
+    c.scale(k, k);
+    c.strokeStyle = '#02123f'; c.fillStyle = '#02123f';
+    c.lineWidth = lw; c.lineCap = 'round'; c.lineJoin = 'round';
+    for (const st of strokes) strokePath(c, st, lw);
+    return cv.toDataURL('image/png');
+  },
+  send(strokes, pad, lw) {
+    if (!this.enabled() || !strokes.length) return;
+    try {
+      const r = n => Math.round(n * 1000) / 1000;
+      const body = JSON.stringify({
+        v: 1,
+        id: Math.random().toString(36).slice(2, 10),          // casuale, non riconducibile all'utente
+        png: this.toPng(strokes, pad, lw),
+        w: Math.round(pad.w), h: Math.round(pad.h), lw: r(lw / pad.w),
+        // tratti in coordinate 0–1: servono per ridisegnare o animare il disegno in futuro
+        strokes: strokes.map(st => st.map(p => [r(p.x / pad.w), r(p.y / pad.h)]))
+      });
+      if (body.length > 1500000) return;                       // disegni anomali: non inviati
+      // text/plain + no-cors: nessuna richiesta preliminare, compatibile con Apps Script
+      fetch(DRAWINGS_ENDPOINT, {
+        method: 'POST', mode: 'no-cors', body,
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        keepalive: body.length < 60000
+      }).then(() => track('drawing_sent')).catch(() => track('drawing_send_failed'));
+    } catch (e) { track('drawing_send_failed'); }
+  }
+};
+
+/* Editor di disegno (scena 3) */
+const padEl = $('#pad'), padCanvas = $('#padCanvas'), padCtx = padCanvas.getContext('2d'), padBar = $('#padBar');
+const padNote = $('#padNote');
+const btnUndo = $('#btnUndo'), btnClear = $('#btnClear'), btnServe = $('#btnServe');
+
+function strokePath(c, s, lw) {
+  if (s.length === 1) { c.beginPath(); c.arc(s[0].x, s[0].y, lw / 2, 0, TAU); c.fill(); return; }
+  c.beginPath(); c.moveTo(s[0].x, s[0].y);
+  for (let i = 1; i < s.length - 1; i++) { const mx = (s[i].x + s[i + 1].x) / 2, my = (s[i].y + s[i + 1].y) / 2; c.quadraticCurveTo(s[i].x, s[i].y, mx, my); }
+  const l = s[s.length - 1]; c.lineTo(l.x, l.y); c.stroke();
+}
+
+/* =====================================================================
+   6. SCENE
+   Ogni scena: enter() stato iniziale · down/move/up interazioni ·
+   update/draw feedback · condizione di completamento → go(scena successiva)
+   ===================================================================== */
+
+/* ---------------- SCENA 1 — IL RISVEGLIO ---------------- */
+const S1 = {
+  name: 'risveglio',
+  enter() {
+    this.ready = false; this.taps = 0; this.sleeping = true; this.zs = []; this.zT = 0.8; this.bedX = 0; this.seq = 0;
+    resetPaul(); this.layout();
+    paul.x = this.px; paul.y = this.py; paul.eyes.mode = 'closed';
+    world.groundA = 0; world.groundW = 0; world.deskA = 0;
+    $('#brandTag').classList.add('show');
+    run(async () => {
+      await wait(500); Copy.line(TEXTS.s1.intro, 'big');
+      await wait(1500); Copy.line(TEXTS.s1.sleep, 'mid');
+      await wait(1200); Copy.line(TEXTS.s1.cta, 'hint'); this.ready = true;
+    });
+  },
+  layout() {
+    const bw = Math.min(L.W * 0.58, 270);
+    this.bw = bw; this.legH = bw * 0.07; this.mh = bw * 0.1;
+    this.bl = L.cx - L.W * 0.1 - bw / 2;
+    this.mt = L.ground - this.legH - this.mh;
+    this.pillowH = this.mh * 0.62;
+    this.px = this.bl + bw * 0.165;
+    this.py = this.mt - this.pillowH - paul.r + 2;
+  },
+  resize() { const dx = this.bedX; this.layout(); this.bedX = dx; if (this.sleeping) { paul.x = this.px; paul.y = this.py; } },
+  drawBed(c) {
+    const { bl, bw, legH, mh } = this, g = L.ground;
+    c.fillStyle = wa(0.35); c.fillRect(bl - 18, g - 1, bw + 36, 2);
+    c.fillStyle = WHITE;
+    c.fillRect(bl + bw * 0.04, g - legH, 5, legH); c.fillRect(bl + bw * 0.96 - 5, g - legH, 5, legH);
+    rr(c, bl, this.mt, bw, mh, 4); c.fill();
+    const hb = mh + bw * 0.24; rr(c, bl, g - legH - hb, bw * 0.045, hb, 3); c.fill();
+    const fb = mh + bw * 0.1; rr(c, bl + bw * 0.955, g - legH - fb, bw * 0.045, fb, 3); c.fill();
+    c.fillStyle = wa(0.55); rr(c, bl + bw * 0.07, this.mt - this.pillowH, bw * 0.2, this.pillowH, this.pillowH * 0.45); c.fill();
+  },
+  update(dt) {
+    if (this.sleeping) {
+      const b = Math.sin(time * 2.1);
+      paul.scale.target = 1 + 0.035 * b; paul.sq.target = 0.035 * b;
+      this.zT -= dt;
+      if (this.zT <= 0) { this.zT = 1.5; this.zs.push({ t: 0, x: paul.x + paul.r * 0.7, y: paul.y - paul.r * 0.9, s: Math.random() }); }
+    }
+    for (const z of this.zs) z.t += dt;
+    this.zs = this.zs.filter(z => z.t < 2.4);
+  },
+  draw(c) {
+    c.save(); c.translate(this.bedX, 0); this.drawBed(c); c.restore();
+    c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = WHITE;
+    for (const z of this.zs) {
+      const p = z.t / 2.4; c.globalAlpha = Math.sin(p * Math.PI) * 0.85;
+      c.font = `700 ${Math.round(10 + p * 10)}px ${FONT}`;
+      c.fillText('z', z.x + p * 18 + Math.sin(p * 6 + z.s * 6) * 4, z.y - p * 48);
+    }
+    c.globalAlpha = 1;
+    if (this.ready && this.taps < 3) {   // indicatore del gesto: un anello che pulsa
+      const ph = (time * 0.9) % 1;
+      c.strokeStyle = wa((1 - ph) * 0.6); c.lineWidth = 2;
+      c.beginPath(); c.arc(paul.x, paul.y, paul.r * 1.4 + ph * paul.r * 1.6, 0, TAU); c.stroke();
+    }
+    drawPaul(c);
+  },
+  down(p) {
+    if (!this.ready || this.taps >= 3) return;
+    ripple(p.x, p.y);
+    if (Math.hypot(p.x - paul.x, p.y - paul.y) > Math.max(84, L.min * 0.3)) return;
+    if (this.taps === 0) track('experience_start');
+    this.taps++;
+    Sfx.tap(this.taps - 1);
+    if (this.taps === 1) {           // reagisce appena
+      paul.sq.vel += 3.5; for (const z of this.zs) z.t = Math.max(z.t, 2.0); this.zT = 2.2;
+    } else if (this.taps === 2) {    // sobbalza e sbircia
+      const my = ++this.seq; this.zT = 3;
+      run(async () => {
+        paul.eyes.mode = 'open'; paul.eyes.open = 0; tween(paul.eyes, { open: 0.45 }, 120);
+        paul.sq.vel -= 3;
+        await tween(paul, { y: this.py - 14, x: this.px + 3 }, 130, Ease.outQuad);
+        await tween(paul, { y: this.py }, 170, Ease.inQuad);
+        paul.sq.vel += 4; Sfx.plop();
+        await wait(420); if (my !== this.seq) return;
+        await tween(paul.eyes, { open: 0 }, 140);
+        if (my === this.seq) paul.eyes.mode = 'closed';
+      });
+    } else this.wake();
+  },
+  key(k) { if (k === ' ' || k === 'Enter') { this.down({ x: paul.x, y: paul.y }); return true; } },
+  wake() {   // terzo tocco: Paul si sveglia e salta giù dal letto
+    this.ready = false; this.sleeping = false; this.seq++;
+    kill(paul); kill(paul.eyes); Copy.clear();
+    paul.scale.target = 1; paul.sq.target = 0;
+    run(async () => {
+      paul.eyes.mode = 'open'; paul.eyes.open = 0; tween(paul.eyes, { open: 1 }, 220, Ease.outBack);
+      paul.x = this.px; paul.y = this.py; paul.scale.vel += 4; Sfx.wake();
+      await wait(340);
+      paul.sq.target = 0.3; await wait(170);                     // anticipazione
+      paul.sq.target = 0; paul.sq.vel -= 4; Sfx.jump();
+      const x0 = paul.x, y0 = paul.y, x1 = this.bl + this.bw + (L.W - this.bl - this.bw) * 0.5, y1 = L.ground - 1 - pr();
+      const o = { t: 0 }, hgt = L.H * 0.12;
+      await tween(o, { t: 1 }, 640, Ease.linear, { onUpdate: () => {
+        const t = o.t; paul.x = lerp(x0, x1, Ease.inOutSine(t)); paul.y = lerp(y0, y1, t) - hgt * 4 * t * (1 - t);
+        paul.sq.target = -0.16 * Math.sin(t * Math.PI);
+      } });
+      paul.sq.target = 0; paul.sq.vel += 5; Sfx.plop();
+      $('#brandTag').classList.remove('show');
+      await wait(260);
+      tween(paul.eyes, { lookX: -1 }, 200);
+      await tween(this, { bedX: 10 }, 160, Ease.outQuad);           // il letto prende la rincorsa…
+      tween(this, { bedX: -L.W }, 720, Ease.inCubic);                // …e scivola via
+      await wait(560);
+      await tween(paul.eyes, { lookX: 0 }, 200);
+      await hopTo(L.cx, L.ground - 1 - pr(), { hops: 2, dur: 300, h: pr() * 0.9 });
+      go(1);
+    });
+  }
+};
+
+/* ---------------- SCENA 2 — I PRIMI PASSI ---------------- */
+const S2 = {
+  name: 'primi_passi',
+  get restY() { return L.ground - 1 - pr(); },
+  enter() {
+    this.state = 'intro'; this.mode = 'rest'; this.attempt = 0; this.vy = 0; this.grumble = 0; this.grT = 0; this.ax = L.cx; this.tx = L.cx; this.pull = 0;
+    world.groundA = 1; world.groundW = 0; tween(world, { groundW: 1 }, 800, Ease.outCubic);
+    paul.eyes.mode = 'open';
+    run(async () => {
+      await wait(200); Copy.line(TEXTS.s2.a, 'big'); paul.scale.vel += 3;
+      await wait(1100); Copy.line(TEXTS.s2.b, 'mid');
+      await wait(900); Copy.line(TEXTS.s2.c, 'mid');
+      await tween(paul.eyes, { lookX: -1 }, 280); await wait(250);
+      await tween(paul.eyes, { lookX: 1 }, 380); await wait(250);
+      await tween(paul.eyes, { lookX: 0 }, 260);
+      await wait(600); Copy.clear(); await wait(260);
+      Copy.line(TEXTS.s2.cta, 'big'); Copy.line(TEXTS.s2.hint, 'hint');
+      this.state = 'ready';
+    });
+  },
+  down(p) {
+    if (this.state !== 'ready' || this.mode !== 'rest') return;
+    this.mode = 'drag'; this.sy = p.y; this.sx = p.x; this.downT = time; this.ax = paul.x; this.tx = paul.x; this.pull = 0;
+    kill(paul); Sound.loopStart('drag', 'osc');
+  },
+  move(p) {
+    if (this.mode !== 'drag') return;
+    const M = L.H * 0.28, dy = Math.max(0, this.sy - p.y);
+    this.pull = M * (1 - Math.exp(-dy / M));       // resistenza elastica
+    this.tx = this.ax + clamp((p.x - this.sx) * 0.25, -30, 30);
+    Sound.loopSet('drag', { vol: 0.04 + 0.08 * (this.pull / M), freq: 170 + this.pull / M * 540 });
+  },
+  up() {
+    if (this.mode !== 'drag') return;
+    Sound.loopStop('drag');
+    let pull = this.restY - paul.y;
+    // alternativa semplice al trascinamento: un tocco rapido conta come una piccola spinta
+    if (pull < 16 && time - this.downT < 0.3) pull = L.H * 0.1;
+    this.counted = pull >= 16;
+    if (!this.counted) { this.mode = 'fall'; this.vy = 0; return; }
+    this.attempt++; this.clumsy = this.attempt === 1; this.state = 'busy'; this.bounces = 0; this.mode = 'fall';
+    this.vy = this.clumsy ? 0 : -Math.sqrt(2 * this.G() * Math.max(pull * 1.15, L.H * 0.2));
+    if (!this.clumsy) Sfx.jump();
+  },
+  key(k) {
+    if ((k === ' ' || k === 'Enter') && this.state === 'ready' && this.mode === 'rest') {
+      this.down({ x: paul.x, y: paul.y }); this.downT = time - 1; paul.y = this.restY - L.H * 0.12; this.up(); return true;
+    }
+  },
+  G() { return L.H * 2.6; },
+  update(dt) {
+    const rY = this.restY;
+    if (this.mode === 'drag') {
+      const ty = rY - this.pull;
+      paul.y += (ty - paul.y) * Math.min(1, dt * 20); paul.x += (this.tx - paul.x) * Math.min(1, dt * 14);
+      paul.sqAngle = 0; paul.sq.target = -Math.min(0.28, this.pull / (L.H * 0.28) * 0.32);
+      paul.eyes.lookY = -0.6;
+    } else if (this.mode === 'fall') {
+      this.vy += this.G() * dt; paul.y += this.vy * dt;
+      paul.x += (this.ax - paul.x) * Math.min(1, dt * 6);
+      paul.sq.target = -clamp(Math.abs(this.vy) / 3000, 0, 0.2);
+      if (paul.y >= rY && this.vy > 0) {
+        paul.y = rY; const imp = this.vy; paul.sq.target = 0; paul.eyes.lookY = 0;
+        if (!this.counted) { this.mode = 'rest'; paul.sq.vel += 2; return; }
+        paul.sq.vel += Math.min(6.5, imp / 170);
+        if (this.clumsy) {
+          if (this.bounces === 0) Sfx.boing(); this.bounces++;
+          this.vy = -imp * 0.2;
+          if (this.bounces >= 2 || Math.abs(this.vy) < 120) { this.mode = 'rest'; this.clumsyReaction(); }
+        } else {
+          this.bounces++; Sfx.plop();
+          this.vy = -imp * 0.48;
+          if (Math.abs(this.vy) < 140) { this.mode = 'rest'; this.success(); }
+        }
+      }
+    }
+    if (this.grumble) {
+      this.grT += dt;
+      paul.scale.target = 1 + (RM ? 0.015 : 0.04) * Math.sin(this.grT * 8) * Math.max(0, 1 - this.grT / 1.3);
+    }
+  },
+  clumsyReaction() {   // primo tentativo: ricade goffamente
+    run(async () => {
+      paul.eyes.mode = 'closed';
+      tween(paul, { rot: 0.55 }, 150, Ease.outQuad);
+      await tween(paul, { x: paul.x + 9 }, 150, Ease.outQuad);
+      await tween(paul, { rot: 0, x: this.ax }, 560, Ease.outBack);
+      paul.eyes.mode = 'open'; paul.eyes.open = 1;
+      Copy.clear(); await wait(120);
+      Copy.line(TEXTS.s2.oops, 'big'); Copy.line(TEXTS.s2.again, 'hint');
+      this.state = 'ready';
+    });
+  },
+  success() {          // secondo tentativo: salto convincente, poi la fame
+    run(async () => {
+      Sfx.positive(); paul.eyes.mode = 'happy'; Copy.clear();
+      await wait(100); Copy.line(TEXTS.s2.yes, 'big');
+      await hopTo(paul.x, this.restY, { h: pr() * 0.8, dur: 300 });
+      await wait(550); paul.eyes.mode = 'open';
+      await wait(250); Copy.clear();
+      tween(paul.eyes, { open: 0.8, lookY: 0.85 }, 220);
+      this.grumble = 1; this.grT = 0; Sfx.rumble();
+      label(TEXTS.s2.grumble, paul.x + pr() * 2.2, paul.y - pr() * 1.4, { size: 16, life: 1.4, rise: 10 });
+      await wait(1300);
+      this.grumble = 0; paul.scale.target = 1;
+      tween(paul.eyes, { open: 1, lookY: 0 }, 250);
+      await wait(250); paul.eyes.lookY = 0;
+      go(2);
+    });
+  },
+  draw(c) {
+    drawWorld(c);
+    if (this.state === 'ready' && this.mode === 'rest') {   // gesto suggerito: fantasma che sale
+      const ph = (time * 0.75) % 1, e = Ease.inOutSine(Math.min(1, ph * 1.4)), gy = paul.y - e * L.H * 0.12;
+      c.strokeStyle = wa(0.55 * (1 - ph)); c.lineWidth = 2;
+      c.beginPath(); c.arc(paul.x, gy, pr(), 0, TAU); c.stroke();
+      c.setLineDash([3, 5]); c.beginPath(); c.moveTo(paul.x, paul.y - pr() - 4); c.lineTo(paul.x, gy + pr() + 2); c.stroke(); c.setLineDash([]);
+    }
+    drawPaul(c);
+  }
+};
+
+/* ---------------- SCENA 3 — LA COLAZIONE ---------------- */
+const S3 = {
+  name: 'colazione',
+  enter() {
+    this.state = 'intro'; this.strokes = []; this.cur = null; this.pid = null; this.food = null; this.panel = null; this.dirty = false; this.look = null;
+    run(async () => {
+      Copy.line(TEXTS.s3.a, 'mid'); paul.eyes.lookY = 0.5;
+      await wait(1000);
+      Copy.line(TEXTS.s3.b, 'huge'); paul.eyes.lookY = 0; paul.eyes.mode = 'wide'; paul.scale.vel += 4; Sfx.exclaim();
+      await hopTo(paul.x, paul.y, { h: pr() * 1.2, dur: 320 });
+      await wait(800); Copy.clear(); await wait(220);
+      Copy.line(TEXTS.s3.cta, 'mid'); paul.eyes.mode = 'open';
+      await wait(60); this.layoutPad();
+      // Libera visivamente l’area di disegno prima che compaiano i comandi.
+      tween(world, { groundA: 0 }, 400, Ease.inOutSine);
+      await hopTo(this.perchX, this.perchY, { dur: 540 });       // Paul si siede sul bordo del foglio
+      this.redrawPad(); this.updateButtons();
+      padEl.classList.remove('instant'); padEl.classList.add('show'); padBar.classList.add('show');
+      if (DrawingsCollector.enabled()) padNote.classList.add('show');
+      this.state = 'draw';
+    });
+  },
+  exit() { padEl.classList.remove('show'); padBar.classList.remove('show'); padNote.classList.remove('show'); Sound.loopStop('scribble'); },
+  layoutPad() {
+    const top = Math.max(Copy.bottom() + pr() * 2.2 + 16, L.H * 0.18);
+    const bottomSpace = 18 + 50 + 16 + L.sb + (DrawingsCollector.enabled() ? 30 : 0);
+    const w = Math.min(L.W - 36, 440);
+    const h = clamp(Math.min(w, L.H - top - bottomSpace), 160, 440);
+    this.pad = { x: (L.W - w) / 2, y: top, w, h };
+    this.lw = clamp(w * 0.024, 5, 10);
+    this.perchX = this.pad.x + Math.min(w * 0.16, 56); this.perchY = top - pr() - 1;
+    Object.assign(padEl.style, { left: this.pad.x + 'px', top: top + 'px', width: w + 'px', height: h + 'px' });
+    Object.assign(padBar.style, { left: this.pad.x + 'px', top: (top + h + 16) + 'px', width: w + 'px' });
+    Object.assign(padNote.style, { left: this.pad.x + 'px', top: (top + h + 16 + 50 + 10) + 'px', width: w + 'px' });
+    padCanvas.width = Math.round(w * DPR); padCanvas.height = Math.round(h * DPR);
+  },
+  resize(sx, sy) {
+    if (this.state !== 'draw') return;
+    const old = this.pad; this.layoutPad();
+    const kx = this.pad.w / old.w, ky = this.pad.h / old.h;
+    for (const s of this.strokes) for (const p of s) { p.x *= kx; p.y *= ky; }
+    paul.x = this.perchX; paul.y = this.perchY; this.dirty = true;
+  },
+  redrawPad() {
+    const c = padCtx, { w, h } = this.pad;
+    c.setTransform(DPR, 0, 0, DPR, 0, 0); c.clearRect(0, 0, w, h); c.fillStyle = WHITE; c.fillRect(0, 0, w, h);
+    if (!this.strokes.length) {   // invito: un piatto tratteggiato
+      c.strokeStyle = ba(0.2); c.lineWidth = 2; c.setLineDash([6, 8]);
+      c.beginPath(); c.arc(w / 2, h / 2, Math.min(w, h) * 0.28, 0, TAU); c.stroke(); c.setLineDash([]);
+      c.fillStyle = ba(0.42); c.font = `700 15px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillText(TEXTS.s3.placeholder, w / 2, h / 2);
+    }
+    c.strokeStyle = BLUE; c.fillStyle = BLUE; c.lineWidth = this.lw; c.lineCap = 'round'; c.lineJoin = 'round';
+    for (const s of this.strokes) strokePath(c, s, this.lw);
+  },
+  updateButtons() {
+    const has = this.strokes.length > 0, can = this.state === 'draw';
+    btnUndo.disabled = !has || !can; btnClear.disabled = !has || !can; btnServe.disabled = !has || !can;
+  },
+  padPt(e) { const r = padCanvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; },
+  padDown(e) {
+    if (cur !== this || this.state !== 'draw' || this.pid !== null) return;
+    e.preventDefault(); padCanvas.setPointerCapture(e.pointerId); this.pid = e.pointerId;
+    const p = this.padPt(e); this.cur = [p]; this.strokes.push(this.cur); this.lastP = p; this.lastT = performance.now();
+    this.dirty = true; this.updateButtons(); Sound.loopStart('scribble', 'noise'); this.setLook(p);
+  },
+  padMove(e) {
+    if (e.pointerId !== this.pid || !this.cur) return;
+    const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+    for (const ev of (evs.length ? evs : [e])) {
+      const p = this.padPt(ev), l = this.cur[this.cur.length - 1];
+      if (Math.hypot(p.x - l.x, p.y - l.y) >= 1.5) this.cur.push(p);
+    }
+    const p = this.cur[this.cur.length - 1], now = performance.now();
+    const sp = Math.hypot(p.x - this.lastP.x, p.y - this.lastP.y) / Math.max(1, now - this.lastT) * 1000;
+    this.lastP = p; this.lastT = now;
+    Sound.loopSet('scribble', { vol: clamp(sp / 2500, 0, 1) * 0.05 });
+    this.dirty = true; this.setLook(p);
+  },
+  padUp(e) {
+    if (e.pointerId !== this.pid) return;
+    this.pid = null; this.cur = null; Sound.loopSet('scribble', { vol: 0 }); Sound.loopStop('scribble'); this.updateButtons();
+  },
+  setLook(p) { this.look = { x: this.pad.x + p.x, y: this.pad.y + p.y }; },
+  undo() { if (this.state !== 'draw' || !this.strokes.length) return; this.strokes.pop(); this.dirty = true; this.updateButtons(); Sfx.ui(); },
+  clearPad() { if (this.state !== 'draw' || !this.strokes.length) return; this.strokes = []; this.dirty = true; this.updateButtons(); Sfx.swish(); paul.sq.vel += 2; },
+  serve() {
+    if (this.state !== 'draw' || !this.strokes.length) return;
+    this.state = 'serve'; this.updateButtons(); this.look = null; Sfx.ui(); track('drawing_served', { strokes: this.strokes.length });
+    DrawingsCollector.send(this.strokes, this.pad, this.lw);
+    run(() => this.serveSeq());
+  },
+  async serveSeq() {
+    const pad = this.pad, half = this.lw / 2;
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const s of this.strokes) for (const p of s) { x0 = Math.min(x0, p.x - half); y0 = Math.min(y0, p.y - half); x1 = Math.max(x1, p.x + half); y1 = Math.max(y1, p.y + half); }
+    const bw = Math.max(x1 - x0, 4), bh = Math.max(y1 - y0, 4), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+    this.food = { strokes: this.strokes.map(s => s.map(p => ({ x: p.x - cx, y: p.y - cy }))), x: pad.x + cx, y: pad.y + cy, s: 1, lw: this.lw, white: 0, suck: -1, idle: false, hh: bh / 2, max: Math.max(bw, bh) };
+    this.panel = { x: pad.x, y: pad.y, w: pad.w, h: pad.h, a: 1 };
+    // sostituzione invisibile: l'editor HTML sparisce, la sua copia sul canvas prende vita
+    padEl.classList.add('instant'); padEl.classList.remove('show'); padBar.classList.remove('show'); padNote.classList.remove('show');
+    Copy.clear();
+    const m = 14;
+    tween(this.panel, { x: this.food.x - bw / 2 - m, y: this.food.y - bh / 2 - m, w: bw + m * 2, h: bh + m * 2 }, 420, Ease.inOutCubic);
+    tween(this.panel, { a: 0 }, 300, Ease.outQuad, { delay: 240 });
+    await tween(this.food, { white: 1 }, 420, Ease.inOutCubic, { delay: 140 });
+    this.panel = null;
+    // Il terreno riappare solo dopo la chiusura del foglio e dei pulsanti.
+    tween(world, { groundA: 1 }, 500, Ease.inOutSine);
+    // il disegno diventa un piccolo oggetto che si posa sul terreno
+    const f = this.food, fs = clamp(pr() * 3.4, 54, 96), sc = fs / f.max;
+    const fx0 = L.cx - L.W * 0.17, fy0 = L.ground - 4 - f.hh * sc;
+    const px = L.cx + L.W * 0.22;
+    paul.eyes.lookX = -0.6; paul.eyes.lookY = 0.6;
+    const foodMove = tween(f, { x: fx0, y: fy0, s: sc }, 700, Ease.outBack);
+    await hopTo(px, L.ground - 1 - pr(), { dur: 520 });
+    await foodMove; f.idle = true;
+    // Paul osserva, esita, si avvicina
+    paul.eyes.lookX = -1; paul.eyes.lookY = 0.3;
+    await wait(500);
+    await tween(paul, { x: paul.x - 10 }, 220, Ease.outQuad); await wait(200);
+    await tween(paul, { x: paul.x + 5 }, 200, Ease.inOutSine); await wait(260);
+    const tx = f.x + (f.max * f.s) / 2 + pr() + 24;
+    await hopTo(tx, L.ground - 1 - pr(), { hops: 2, dur: 300, h: pr() * 0.9 });
+    // risucchio
+    paul.eyes.mode = 'wide';
+    const pts = []; let dMin = Infinity, dMax = 0;
+    for (const s of f.strokes) for (const p of s) { const d = Math.hypot(f.x + p.x * f.s - paul.x, f.y + p.y * f.s - paul.y); p.dist = d; dMin = Math.min(dMin, d); dMax = Math.max(dMax, d); pts.push(p); }
+    for (const p of pts) p.d = (p.dist - dMin) / Math.max(1, dMax - dMin) * 0.58;
+    f.idle = false; f.suck = 0;
+    paul.sqAngle = Math.PI; paul.sq.target = 0.24;
+    Sfx.slurp(); label(TEXTS.s3.slurp, paul.x, paul.y - pr() * 2.4, { size: 18, life: 1 });
+    await tween(f, { suck: 1 }, 950, Ease.linear);
+    this.food = null; paul.sq.target = 0; paul.sqAngle = 0; paul.sq.vel -= 3;
+    // masticazione
+    paul.eyes.mode = 'closed';
+    for (let i = 0; i < 3; i++) {
+      await wait(i ? 230 : 160);
+      Sfx.chew(i); paul.sq.vel += 4; paul.scale.vel += 1.6;
+      label(TEXTS.s3.chew, paul.x + (i - 1) * pr() * 1.4, paul.y - pr() * 2, { size: 14, life: 0.7, rise: 18 });
+      fx.parts.push({ x: paul.x + rand(-1, 1) * pr(), y: paul.y - pr() * 0.6, vx: rand(-60, 60), vy: rand(-180, -110), g: 600, w: 3.5, h: 3.5, rot: 0, t: 0, life: 0.6, shape: 'c' });
+    }
+    // soddisfazione: Paul cresce
+    await wait(260);
+    paul.eyes.mode = 'happy'; Sfx.yum();
+    await tween(paul, { grow: CONFIG.paul.growAfterBreakfast }, 700, Ease.outBack, { onUpdate: () => { paul.y = L.ground - 1 - pr(); } });
+    await hopTo(paul.x, paul.y, { h: pr() * 0.7, dur: 300 });
+    await wait(600); paul.eyes.mode = 'open';
+    go(3);
+  },
+  update(dt) {
+    if (this.dirty) { this.dirty = false; this.redrawPad(); }
+    if (this.state === 'draw') {
+      if (this.look) { const dx = this.look.x - paul.x, dy = this.look.y - paul.y, d = Math.hypot(dx, dy) || 1; paul.eyes.lookX = dx / d; paul.eyes.lookY = dy / d; }
+      else { paul.eyes.lookX = 0.3; paul.eyes.lookY = 0.8; }
+    }
+  },
+  drawFood(c) {
+    const f = this.food; if (!f) return;
+    c.lineCap = 'round'; c.lineJoin = 'round';
+    if (f.suck < 0) {
+      const bob = f.idle ? Math.sin(time * 3.2) * 2.5 : 0;
+      c.save(); c.translate(f.x, f.y + bob); c.scale(f.s, f.s); c.lineWidth = f.lw;
+      if (f.white < 1) { c.globalAlpha = 1 - f.white; c.strokeStyle = BLUE; c.fillStyle = BLUE; for (const s of f.strokes) strokePath(c, s, f.lw); }
+      if (f.white > 0) { c.globalAlpha = f.white; c.strokeStyle = WHITE; c.fillStyle = WHITE; for (const s of f.strokes) strokePath(c, s, f.lw); }
+      c.restore(); c.globalAlpha = 1;
+    } else {   // ogni punto viene risucchiato verso Paul, dal più vicino al più lontano
+      const lw = Math.max(2, f.lw * f.s); c.strokeStyle = WHITE; c.fillStyle = WHITE;
+      for (const s of f.strokes) {
+        let prev = null;
+        for (const p of s) {
+          const wx = f.x + p.x * f.s, wy = f.y + p.y * f.s;
+          const e = Ease.inCubic(clamp((f.suck - p.d) / 0.42, 0, 1));
+          const x = lerp(wx, paul.x, e), y = lerp(wy, paul.y, e) - Math.sin(e * Math.PI) * 10, w = lw * (1 - e * 0.85);
+          if (s.length === 1 && e < 0.97) { c.beginPath(); c.arc(x, y, w / 2, 0, TAU); c.fill(); }
+          if (prev && !(prev.e > 0.97 && e > 0.97)) { c.lineWidth = (prev.w + w) / 2; c.beginPath(); c.moveTo(prev.x, prev.y); c.lineTo(x, y); c.stroke(); }
+          prev = { x, y, w, e };
+        }
+      }
+    }
+  },
+  draw(c) {
+    drawWorld(c);
+    if (this.panel && this.panel.a > 0) { c.globalAlpha = this.panel.a; c.fillStyle = WHITE; rr(c, this.panel.x, this.panel.y, this.panel.w, this.panel.h, 20); c.fill(); c.globalAlpha = 1; }
+    this.drawFood(c);
+    drawPaul(c);
+  }
+};
+
+/* ---------------- SCENA 4 — TROVARE LA VOCE ---------------- */
+const S4 = {
+  name: 'voce',
+  enter() {
+    this.state = 'intro'; this.level = 0; this.env = 0; this.phase = 0; this.wl = 0; this.syl = 0; this.pitch = C5;
+    this.forced = 0; this.idleT = 0; this.moreShown = false; this.voiceOn = false; this.ampMul = 1;
+    this.baseY = Math.round(L.H * 0.5);
+    run(async () => {
+      tween(world, { groundA: 0 }, 500);
+      paul.eyes.mode = 'open'; paul.eyes.lookX = 0; paul.eyes.lookY = 0;
+      await hopTo(L.cx, this.baseY, { dur: 560, h: L.H * 0.05 });
+      Copy.line(TEXTS.s4.a, 'mid'); await wait(1100);
+      Copy.line(TEXTS.s4.b, 'big'); paul.scale.vel += 3; await wait(1400);
+      Copy.clear(); await wait(220);
+      Copy.line(TEXTS.s4.cta, 'big'); Copy.line(TEXTS.s4.hint, 'hint');
+      tween(this, { wl: 1 }, 700, Ease.outCubic);              // dal puntino emerge l'onda
+      Slider.show(0); this.voiceOn = true; this.state = 'ready';
+    });
+  },
+  exit() { Slider.hide(); },
+  resize() { this.baseY = Math.round(L.H * 0.5); },
+  update(dt) {
+    const src = (this.state === 'ready' || this.state === 'max') ? Slider.value : (this.state === 'cool' ? this.forced : 0);
+    this.level += (src - this.level) * Math.min(1, dt * 12);
+    const lv = this.level;
+    // "voce" sintetica: sillabe brevi. L'onda disegnata usa gli stessi parametri del suono.
+    if (this.voiceOn && lv > 0.03) {
+      this.syl -= dt;
+      if (this.syl <= 0) {
+        const dur = rand(0.07, 0.16);
+        const p = PAUL_MOTIF.concat([G5])[(Math.random() * 4) | 0] * (0.75 + lv * 0.75);
+        Sfx.syllable(lv, p, dur);
+        this.env = Math.max(this.env, lv); this.pitch = p;
+        paul.scale.vel += lv * 2.2; paul.sq.vel += (Math.random() < 0.5 ? -1 : 1) * lv * 2;
+        this.syl = lerp(0.3, 0.1, lv) * rand(0.7, 1.3);
+      }
+    }
+    this.env = Math.max(0, this.env - dt * 5);
+    this.phase += dt * (6 + this.pitch / 90);
+    if (this.state !== 'intro' && this.state !== 'out') {
+      paul.scale.target = 1 + lv * 0.16;
+      const ty = this.baseY - lv * L.H * 0.025; paul.y += (ty - paul.y) * Math.min(1, dt * 6);
+    }
+    if (this.state === 'ready' || this.state === 'cool') {   // più volume, più sicurezza
+      paul.eyes.lookY = lerp(0.7, -0.1, clamp(lv * 1.6, 0, 1));
+      paul.eyes.mode = this.state === 'cool' ? 'happy' : (lv > 0.7 ? 'determined' : 'open');
+    }
+    if (this.state === 'max') { const k = RM ? 0.3 : 1; paul.ox = Math.sin(time * 70) * 3.2 * k; paul.oy = Math.cos(time * 63) * 2 * k; }
+    if (this.state === 'ready') {
+      if (Slider.value >= 0.93) this.reachMax();
+      if (Slider.dragging) this.idleT = 0; else this.idleT += dt;
+      if (this.idleT > 3 && !this.moreShown && Slider.value > 0.05) { this.moreShown = true; Copy.line(TEXTS.s4.more, 'hint'); }
+    }
+  },
+  reachMax() {   // si è fatto sentire un po' troppo
+    this.state = 'max'; Slider.enabled = false; paul.eyes.mode = 'wide'; track('voice_max');
+    run(async () => {
+      await wait(900);
+      this.state = 'cool'; this.forced = Slider.value; paul.ox = paul.oy = 0;
+      Copy.clear(); await wait(150); Copy.line(TEXTS.s4.tooMuch, 'mid');
+      const o = { v: Slider.value };
+      await tween(o, { v: 0.55 }, 650, Ease.inOutCubic, { onUpdate: () => { Slider.set(o.v); this.forced = o.v; } });
+      await wait(1000);
+      // l'onda si comprime e diventa una piccola linea sotto Paul
+      this.state = 'out'; this.voiceOn = false; Slider.hide(); Copy.clear(); paul.eyes.mode = 'open'; paul.scale.target = 1;
+      const L0 = L.W / 2 + 10;
+      tween(this, { ampMul: 0 }, 450, Ease.outCubic);
+      await tween(this, { wl: (pr() * 2.6) / L0 }, 650, Ease.inOutCubic);
+      Object.assign(world, { deskX: L.cx, deskW: pr() * 5.2, deskY: paul.y, deskA: 1, deskT: 3 }); this.wl = 0;
+      await tween(world, { deskY: paul.y + pr() + 1.5 }, 320, Ease.inQuad);
+      paul.sq.vel += 3; Sfx.plop();
+      await wait(380);
+      go(4);
+    });
+  },
+  drawWave(c) {
+    if (this.wl <= 0) return;
+    const half = (L.W / 2 + 10) * this.wl, y0 = paul.y, lv = this.level;
+    const A = (1.5 + L.H * 0.11 * (lv * 0.45 + this.env * 0.55)) * this.ampMul;
+    const k = 0.045 + this.pitch / 40000, clip = lv > 0.88;
+    c.strokeStyle = WHITE; c.lineWidth = 3; c.lineCap = 'round'; c.lineJoin = 'round';
+    c.beginPath();
+    for (let x = L.cx - half; x <= L.cx + half + 0.1; x += 3) {
+      const u = (x - L.cx) / (L.W * 0.5), fall = Math.exp(-u * u * 2.2);
+      let s = 0.62 * Math.sin(x * k - this.phase) + 0.38 * Math.sin(x * k * 2.3 + this.phase * 1.6);
+      if (clip) s = Math.sign(s) * Math.min(1, Math.abs(s) * 1.7);   // "distorsione" visiva al massimo
+      const y = y0 + A * fall * s;
+      if (x === L.cx - half) c.moveTo(x, y); else c.lineTo(x, y);
+    }
+    c.stroke();
+  },
+  draw(c) { drawWorld(c); this.drawWave(c); drawPaul(c); }
+};
+
+/* ---------------- SCENA 5 — CURRICULUM A RAFFICA ---------------- */
+const S5 = {
+  name: 'curriculum',
+  enter() {
+    this.state = 'intro'; this.count = 0; this.left = CONFIG.cv.countdown; this.cvs = []; this.combo = 0; this.lastTap = -1;
+    this.bump = new Spring(1, 520, 16); this.showCounter = 0; this.counterY = L.H * 0.42; this.dots = 0;
+    run(async () => {
+      const ty = Math.round(L.H * 0.66);
+      tween(world, { deskY: ty + pr() + 1.5 }, 600, Ease.inOutCubic);
+      await tween(paul, { y: ty }, 600, Ease.inOutCubic);
+      Copy.line(TEXTS.s5.a, 'big'); paul.eyes.mode = 'determined'; paul.scale.vel += 3; Sfx.resolve();
+      await wait(1200); Copy.clear(); await wait(220);
+      Copy.line(TEXTS.s5.cta, 'huge'); Copy.line(TEXTS.s5.hint, 'hint');
+      await wait(60);
+      const cb = Copy.bottom();
+      this.counterY = cb + Math.max(56, (paul.y - pr() * 1.6 - cb) * 0.55);
+      tween(this, { showCounter: 1 }, 400);
+      this.state = 'ready';
+    });
+  },
+  down(p) {
+    if (this.state !== 'ready' && this.state !== 'run') return;
+    if (this.state === 'ready') {   // il conto alla rovescia parte al primo tocco
+      this.state = 'run'; this.left = CONFIG.cv.countdown; this.lastSec = Math.ceil(this.left);
+      Copy.clear(); Copy.line(TEXTS.s5.hurry, 'mid');
+    }
+    this.count++;                    // ogni tocco = esattamente un invio
+    this.combo = (time - this.lastTap < 0.3) ? this.combo + 1 : 0; this.lastTap = time;
+    Sfx.send(this.combo);
+    this.bump.vel += 4; paul.sqAngle = 0; paul.sq.vel += 2.6;
+    const ang = -Math.PI / 2 + rand(-0.8, 0.8), sp = L.H * rand(1.1, 1.7);
+    this.cvs.push({ x: paul.x, y: paul.y - pr() * 0.4, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, rot: rand(-0.4, 0.4), vr: rand(-8, 8), w: pr() * 0.95, h: pr() * 1.3 });
+    if (this.cvs.length > 70) this.cvs.shift();
+    label('+1', p.x, p.y - 12, { size: 20, life: 0.6, rise: 34 });
+    if (this.combo > 5 && Math.random() < 0.35) fx.parts.push({ x: paul.x + rand(-1, 1) * pr() * 0.8, y: paul.y - pr() * 0.9, vx: rand(-90, 90), vy: rand(-220, -140), g: 700, w: 4, h: 4, rot: 0, t: 0, life: 0.55, shape: 'c' });
+  },
+  key(k) { if (k === ' ' || k === 'Enter') { this.down({ x: paul.x, y: paul.y - pr() * 2 }); return true; } },
+  update(dt) {
+    this.bump.update(dt);
+    for (const v of this.cvs) { v.vy -= L.H * 0.5 * dt; v.x += v.vx * dt; v.y += v.vy * dt; v.rot += v.vr * dt; }
+    this.cvs = this.cvs.filter(v => v.y > -80 && v.x > -80 && v.x < L.W + 80);
+    if (this.state === 'run') {
+      this.left -= dt;
+      const s = Math.ceil(this.left);
+      if (s < this.lastSec && s > 0) { this.lastSec = s; Sfx.tick(false); }
+      if (this.left <= 0) { this.left = 0; this.finish(); }
+    }
+  },
+  finish() {
+    this.state = 'done'; Sfx.tick(true); track('cv_sent', { count: this.count });
+    run(async () => {
+      await wait(280); Copy.clear(); await wait(120);
+      Copy.line(TEXTS.s5.result(this.count), 'big'); Sfx.tada(); paul.eyes.mode = 'happy'; this.bump.vel += 6;
+      await hopTo(paul.x, paul.y, { h: pr() * 0.9, dur: 320 });
+      await wait(1500); Copy.clear(); tween(this, { showCounter: 0 }, 400);
+      paul.eyes.mode = 'open'; paul.eyes.lookY = -0.6;
+      for (let i = 1; i <= 3; i++) { await wait(420); this.dots = i; if (i === 2) paul.eyes.lookX = -0.8; }   // attesa…
+      await wait(500); paul.eyes.lookX = 0.8; await wait(400);
+      this.dots = 0; paul.eyes.lookX = 0;
+      go(5);
+    });
+  },
+  drawCV(c, v) {
+    c.save(); c.translate(v.x, v.y); c.rotate(v.rot);
+    const w = v.w, h = v.h;
+    c.fillStyle = WHITE; rr(c, -w / 2, -h / 2, w, h, 2); c.fill();
+    c.fillStyle = ba(0.75);
+    c.beginPath(); c.arc(-w / 2 + w * 0.28, -h / 2 + h * 0.22, w * 0.13, 0, TAU); c.fill();
+    c.fillRect(-w / 2 + w * 0.5, -h / 2 + h * 0.18, w * 0.32, 1.6);
+    for (let i = 0; i < 4; i++) c.fillRect(-w / 2 + w * 0.16, -h / 2 + h * (0.46 + i * 0.13), w * (i === 3 ? 0.4 : 0.66), 1.4);
+    c.restore();
+  },
+  draw(c) {
+    drawWorld(c);
+    for (const v of this.cvs) this.drawCV(c, v);
+    if (this.state === 'ready') {
+      const ph = (time * 1.1) % 1; c.strokeStyle = wa((1 - ph) * 0.6); c.lineWidth = 2;
+      c.beginPath(); c.arc(paul.x, paul.y, pr() * 1.3 + ph * pr() * 1.5, 0, TAU); c.stroke();
+    }
+    if (this.showCounter > 0) {
+      const a = this.showCounter, y = this.counterY, fs = clamp(L.min * 0.17, 46, 78) * this.bump.v;
+      c.globalAlpha = a; c.fillStyle = WHITE; c.textAlign = 'center'; c.textBaseline = 'alphabetic';
+      c.font = `900 ${Math.round(fs)}px ${FONT}`; c.fillText(String(this.count), L.cx, y);
+      c.globalAlpha = a * 0.85; c.font = `700 13px ${FONT}`; c.fillText(TEXTS.s5.label, L.cx, y + 20);
+      const bw = Math.min(L.W * 0.46, 200), bx = L.cx - bw / 2, by = y + 34, f = this.left / CONFIG.cv.countdown;
+      const sh = (this.state === 'run' && this.left < 1.5 && !RM) ? Math.sin(time * 50) * 1.5 : 0;
+      c.globalAlpha = a * 0.28; rr(c, bx, by, bw, 5, 2.5); c.fill();
+      c.globalAlpha = a; if (f > 0) { rr(c, bx + sh, by, bw * f, 5, 2.5); c.fill(); }
+      c.font = `800 13px ${FONT}`; c.textAlign = 'left'; c.textBaseline = 'middle';
+      c.fillText(`${Math.ceil(this.left)}s`, bx + bw + 10, by + 3);
+      c.globalAlpha = 1;
+    }
+    drawPaul(c);
+    if (this.dots) {
+      c.fillStyle = WHITE; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.font = `900 26px ${FONT}`;
+      c.fillText('.'.repeat(this.dots).padEnd(3, '\u2007'), paul.x, paul.y - pr() - 16);
+    }
+  }
+};
+
+/* Geometria condivisa dell'Arkanoid (usata anche dalla scena 6 per costruire il muro) */
+function arkLayout() {
+  const n = CONFIG.arkanoid.blocks, cols = Math.min(CONFIG.arkanoid.cols, n), rows = Math.ceil(n / cols);
+  const aL = 14, aR = L.W - 14, aT = L.topZone, aB = L.H - L.sb - 14;
+  const gap = 8, bw = (aR - aL - 16 - gap * (cols - 1)) / cols, bh = clamp(L.H * 0.034, 22, 32), y0 = aT + 18;
+  const bricks = [];
+  for (let i = 0; i < n; i++) {
+    const r = Math.floor(i / cols), c = i % cols, inRow = r === rows - 1 ? n - r * cols : cols;
+    const off = (cols - inRow) * (bw + gap) / 2;
+    bricks.push({ x: aL + 8 + off + c * (bw + gap), y: y0 + r * (bh + gap), w: bw, h: bh });
+  }
+  const ph = 12, pw = clamp((aR - aL) * CONFIG.arkanoid.paddleWidth, 100, 200), paddleY = aB - 52;
+  return { aL, aR, aT, aB, bricks, ph, pw, paddleY };
+}
+
+/* ---------------- SCENA 6 — LE RISPOSTE ---------------- */
+const S6 = {
+  name: 'risposte',
+  enter() {
+    this.state = 'intro'; this.textA = 1; this.opened = 0; this.shake = 0; this.grow0 = paul.grow;
+    this.A = arkLayout(); this.layoutGrid();
+    this.items = this.cells.map((cell, i) => ({
+      i, text: '', cx: cell.x + cell.w / 2, cy: cell.y + cell.h / 2, ey: -60 - i * 12,
+      x: cell.x, y: cell.y, w: cell.w, h: cell.h, flap: 0, open: 0, brick: 0, opened: false,
+      bx: this.A.bricks[i].x, by: this.A.bricks[i].y, bw: this.A.bricks[i].w, bh: this.A.bricks[i].h
+    }));
+    run(async () => {
+      const ty = this.A.paddleY - this.A.ph / 2 - pr();
+      tween(world, { deskY: ty + pr() + 1.5 }, 600, Ease.inOutCubic);
+      await tween(paul, { y: ty }, 600, Ease.inOutCubic);
+      Sfx.notif();
+      this.items.forEach((it, i) => tween(it, { ey: it.cy }, 560, Ease.outBack, { delay: i * 90 }));
+      paul.eyes.mode = 'wide'; paul.eyes.lookY = -0.8;
+      await wait(250);
+      await hopTo(paul.x, paul.y, { h: pr() * 1.1, dur: 300 });
+      await hopTo(paul.x, paul.y, { h: pr() * 0.8, dur: 260 });
+      Copy.line(TEXTS.s6.a, 'big'); await wait(1400); Copy.clear(); await wait(220);
+      Copy.line(TEXTS.s6.cta, 'big'); Copy.line(TEXTS.s6.hint, 'hint'); paul.eyes.mode = 'open';
+      this.state = 'ready';
+    });
+  },
+  layoutGrid() {
+    const cols = 2, n = CONFIG.arkanoid.blocks, rows = Math.ceil(n / cols);
+    const top = L.topZone, bottom = Math.min(L.H * 0.72, this.A.paddleY - pr() * 3.4), gap = 10, side = 16;
+    const cw = (L.W - side * 2 - gap * (cols - 1)) / cols;
+    const ch = clamp((bottom - top - gap * (rows - 1)) / rows, 52, 86);
+    const total = rows * ch + gap * (rows - 1), y0 = top + Math.max(0, (bottom - top - total) / 2);
+    this.cells = [];
+    for (let i = 0; i < n; i++) { const r = Math.floor(i / cols), c = i % cols; this.cells.push({ x: side + c * (cw + gap), y: y0 + r * (ch + gap), w: cw, h: ch }); }
+    this.ew = Math.min(cw * 0.42, 68); this.eh = this.ew * 0.66;
+    this.fs = clamp(cw * 0.085, 13, 16);
+  },
+  down(p) {
+    if (this.state !== 'ready') return;
+    const it = this.items.find(it => !it.opened &&
+      p.x >= it.x && p.x <= it.x + it.w && p.y >= it.y && p.y <= it.y + it.h);
+    if (!it) return;
+    this.state = 'opening'; Copy.clear();
+    run(async () => {
+      await this.openOne(it);
+      if (this.opened < this.items.length) {
+        this.state = 'ready';
+        return;
+      }
+      await wait(1600);
+      Sfx.sad(); paul.eyes.mode = 'sad'; paul.eyes.lookY = 0.6; paul.sq.target = 0.1;
+      await wait(1200);
+      // le risposte diventano rettangoli bianchi e si dispongono a muro
+      await tween(this, { textA: 0 }, 320);
+      this.items.forEach((it, i) => tween(it, { brick: 1 }, 560, Ease.inOutCubic, { delay: i * 110 }));
+      for (let i = 0; i < this.items.length; i++) { await wait(i === 0 ? 560 : 110); Sfx.build(i); paul.scale.vel -= 0.8; }
+      await wait(450);
+      Copy.line(TEXTS.s6.q, 'big'); paul.eyes.lookY = -1; paul.eyes.lookX = 0;
+      await wait(1700);
+      Copy.line(TEXTS.s6.a2, 'big'); paul.sq.target = 0; paul.eyes.mode = 'determined'; paul.eyes.lookY = -0.4; Sfx.resolve();
+      tween(paul, { grow: this.grow0 }, 520, Ease.outBack, { onUpdate: () => { paul.y = world.deskY - 1.5 - pr(); } });
+      paul.scale.vel += 4; this.shake = 0.5;
+      await wait(1400); Copy.clear(); await wait(200);
+      go(6);
+    });
+  },
+  key(k) {
+    if (k !== ' ' && k !== 'Enter') return;
+    const it = this.items.find(it => !it.opened);
+    if (it) this.down({ x: it.cx, y: it.cy });
+    return true;
+  },
+  async openOne(it) {
+    it.text = TEXTS.s6.replies[this.opened];
+    it.opened = true; Sfx.envOpen();
+    await tween(it, { flap: 1 }, 200, Ease.outQuad);
+    await tween(it, { open: 1 }, 400, Ease.outBack);
+    Sfx.meh(this.opened++);
+    paul.scale.vel -= 2.6; paul.sq.vel += 2; paul.eyes.mode = 'sad';        // piccola contrazione
+    tween(paul, { grow: paul.grow * 0.975 }, 220, Ease.outQuad, { onUpdate: () => { paul.y = world.deskY - 1.5 - pr(); } });
+  },
+  update(dt) {
+    if (this.shake > 0) { this.shake = Math.max(0, this.shake - dt); paul.ox = Math.sin(time * 60) * 2.5 * (this.shake / 0.5) * (RM ? 0.3 : 1); }
+    else paul.ox = 0;
+  },
+  drawItem(c, it) {
+    const ew = this.ew, eh = this.eh;
+    const env = { x: it.cx - ew / 2, y: it.ey - eh / 2, w: ew, h: eh };
+    let R = lerpRect(env, { x: it.x, y: it.y, w: it.w, h: it.h }, Math.max(0, it.open));
+    if (it.brick > 0) R = lerpRect(R, { x: it.bx, y: it.by, w: it.bw, h: it.bh }, it.brick);
+    const rad = lerp(lerp(5, 10, clamp(it.open, 0, 1)), 6, it.brick);
+    c.fillStyle = WHITE; rr(c, R.x, R.y, R.w, R.h, rad); c.fill();
+    const ed = 1 - clamp(it.open * 2.5, 0, 1);
+    if (ed > 0) {   // dettagli della busta e apertura del lembo
+      c.globalAlpha = ed; c.strokeStyle = BLUE; c.lineWidth = 2; c.lineJoin = 'round';
+      const apex = R.y + R.h * 0.55 - R.h * 1.1 * it.flap;
+      c.beginPath(); c.moveTo(R.x + 2, R.y + 2); c.lineTo(R.x + R.w / 2, apex); c.lineTo(R.x + R.w - 2, R.y + 2);
+      if (it.flap > 0) { c.closePath(); c.fillStyle = WHITE; c.fill(); }
+      c.stroke(); c.globalAlpha = 1;
+    }
+    const ta = clamp((it.open - 0.55) / 0.45, 0, 1) * this.textA * (1 - it.brick);
+    if (ta > 0) {
+      c.globalAlpha = ta; c.fillStyle = BLUE; c.font = `700 ${this.fs}px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle';
+      const lines = wrapText(c, it.text, it.w - 20), lh = this.fs * 1.22, y0 = R.y + R.h / 2 - (lines.length - 1) * lh / 2;
+      lines.forEach((ln, i) => c.fillText(ln, R.x + R.w / 2, y0 + i * lh)); c.globalAlpha = 1;
+    }
+    if (it.brick > 0.5) drawBrickMarks(c, R, (it.brick - 0.5) * 2);
+  },
+  draw(c) {
+    drawWorld(c);
+    for (const it of this.items) this.drawItem(c, it);
+    if (this.state === 'ready') {
+      const ph = (time * 1.1) % 1; c.strokeStyle = wa((1 - ph) * 0.6); c.lineWidth = 2;
+      for (const it of this.items) {
+        if (it.opened) continue;
+        c.beginPath(); c.arc(it.cx, it.ey, this.ew * 0.6 + ph * this.ew * 0.5, 0, TAU); c.stroke();
+      }
+    }
+    drawPaul(c);
+  }
+};
+/* due righe tenui ricordano che ogni blocco era una risposta */
+function drawBrickMarks(c, R, a) {
+  c.fillStyle = ba(0.28 * a);
+  c.fillRect(R.x + R.w * 0.14, R.y + R.h * 0.36, R.w * 0.62, 2);
+  c.fillRect(R.x + R.w * 0.14, R.y + R.h * 0.6, R.w * 0.4, 2);
+}
+
+/* ---------------- SCENA 7 — PAUL SI FA SPAZIO (Arkanoid) ---------------- */
+const S7 = {
+  name: 'arkanoid',
+  enter() {
+    const A = arkLayout(); this.A = A;
+    this.bricks = S6.items.map(it => ({ x: it.bx, y: it.by, w: it.bw, h: it.bh, alive: true, d: -1, spawned: false, sh: new Spring(1, 420, 12) }));
+    this.pad = { x: world.deskX || L.cx, w: world.deskW || A.pw, h: world.deskT || 3, top: A.paddleY - A.ph / 2, a: 1, sq: new Spring(0, 420, 14) };
+    world.deskA = 0;
+    this.targetX = this.pad.x; this.wallsA = 0; this.state = 'intro'; this.broken = 0; this.lastBreak = time;
+    this.speed = clamp(L.H * CONFIG.arkanoid.speed, 300, 620);
+    this.copyCleared = false; this.moved = false; this.impT = 0; this.burst = null; this.vx = 0; this.vy = 0; this.launchT = 99; this.pressed = false;
+    run(async () => {
+      tween(this, { wallsA: 1 }, 600);
+      await tween(this.pad, { w: A.pw, h: A.ph }, 500, Ease.outBack);  // la piccola linea diventa la barra
+      Sfx.build(4); paul.sq.vel += 2;
+      Copy.line(TEXTS.s7.cta, 'big'); Copy.line(TEXTS.s7.hint, 'hint');
+      paul.eyes.mode = 'determined'; this.state = 'held'; this.launchT = 2.0;
+    });
+  },
+  r() { return pr(); },
+  resize(sx, sy) {
+    const A = arkLayout(); this.A = A;
+    this.bricks.forEach((b, i) => Object.assign(b, A.bricks[i]));
+    this.pad.top = A.paddleY - A.ph / 2; this.pad.x = clamp(this.pad.x * sx, A.aL + this.pad.w / 2, A.aR - this.pad.w / 2);
+    paul.x = clamp(paul.x, A.aL + this.r(), A.aR - this.r());
+  },
+  down(p) { this.pressed = true; this.targetX = p.x; this.moved = true; if (this.state === 'held') this.launch(); },
+  move(p, e) { if (this.pressed || e.pointerType === 'mouse') { this.targetX = p.x; if (this.pressed) this.moved = true; } },
+  up() { this.pressed = false; },
+  key(k) {
+    const st = Math.max(30, L.W * 0.1);
+    if (k === 'ArrowLeft') { this.targetX = this.pad.x - st; this.moved = true; return true; }
+    if (k === 'ArrowRight') { this.targetX = this.pad.x + st; this.moved = true; return true; }
+    if ((k === ' ' || k === 'Enter') && this.state === 'held') { this.launch(); return true; }
+  },
+  launch() {
+    if (this.state !== 'held') return;
+    this.state = 'play'; const a = (Math.random() < 0.5 ? -1 : 1) * rand(0.25, 0.5);
+    this.vx = Math.sin(a) * this.speed; this.vy = -Math.cos(a) * this.speed;
+    Sfx.launch(); paul.sqAngle = -Math.PI / 2; paul.sq.vel += 3; this.launchTime = time; this.impT = 0.1;
+  },
+  update(dt) {
+    const A = this.A, pd = this.pad;
+    pd.sq.update(dt);
+    pd.x += (this.targetX - pd.x) * Math.min(1, dt * 22);
+    pd.x = clamp(pd.x, A.aL + pd.w / 2, A.aR - pd.w / 2);
+    if (this.state === 'held') {
+      paul.x = pd.x; paul.y = pd.top - this.r(); this.launchT -= dt;
+      if (this.launchT <= 0) this.launch();
+    } else if (this.state === 'play') {
+      this.step(dt);
+      this.impT -= dt;
+      if (this.impT <= 0 && this.state === 'play') { paul.sqAngle = Math.atan2(this.vy, this.vx); paul.sq.target = 0.06; }
+      paul.eyes.lookX = this.vx / this.speed; paul.eyes.lookY = this.vy / this.speed;
+      if (!this.copyCleared && (this.moved || time - this.launchTime > 3)) { this.copyCleared = true; Copy.clear(); }
+    }
+    for (const b of this.bricks) {
+      b.sh.update(dt);
+      if (b.d >= 0 && b.d < 1) {
+        b.d = Math.min(1, b.d + dt / 0.34);
+        if (b.d > 0.35 && !b.spawned) {   // il blocco si frammenta
+          b.spawned = true;
+          const n = RM ? 4 : 8;
+          for (let i = 0; i < n; i++) {
+            const fx0 = b.x + b.w * ((i % 4) + 0.5) / 4, fy0 = b.y + b.h * (i < 4 ? 0.3 : 0.7);
+            fx.parts.push({ x: fx0, y: fy0, vx: (fx0 - (b.x + b.w / 2)) * rand(3, 6), vy: rand(-220, -60), g: 900, w: b.w / 5, h: b.h / 3, rot: 0, vr: rand(-9, 9), t: 0, life: 0.75, shape: 'r' });
+          }
+        }
+      }
+    }
+  },
+  step(dt) {
+    const A = this.A, r = this.r(), pd = this.pad;
+    const n = Math.max(1, Math.ceil(this.speed * dt / (r * 0.25))), h = dt / n;
+    for (let k = 0; k < n; k++) {
+      paul.x += this.vx * h; paul.y += this.vy * h;
+      if (paul.x - r < A.aL) { paul.x = A.aL + r; this.vx = Math.abs(this.vx); this.normalize(); this.impact(0); Sfx.wall(); }
+      else if (paul.x + r > A.aR) { paul.x = A.aR - r; this.vx = -Math.abs(this.vx); this.normalize(); this.impact(Math.PI); Sfx.wall(); }
+      if (paul.y - r < A.aT) { paul.y = A.aT + r; this.vy = Math.abs(this.vy); this.normalize(); this.impact(Math.PI / 2); Sfx.wall(); }
+      // barra (con margine generoso per non frustrare)
+      if (this.vy > 0 && paul.y + r >= pd.top && paul.y < pd.top + pd.h && paul.x >= pd.x - pd.w / 2 - r * 0.8 && paul.x <= pd.x + pd.w / 2 + r * 0.8) {
+        paul.y = pd.top - r; this.paddleBounce();
+      }
+      // blocchi: collisione cerchio–rettangolo con normale corretta (lati e spigoli)
+      for (const b of this.bricks) {
+        if (!b.alive) continue;
+        const qx = clamp(paul.x, b.x, b.x + b.w), qy = clamp(paul.y, b.y, b.y + b.h);
+        const dx = paul.x - qx, dy = paul.y - qy, d2 = dx * dx + dy * dy;
+        if (d2 > r * r) continue;
+        let nx, ny;
+        if (d2 > 1e-6) { const d = Math.sqrt(d2); nx = dx / d; ny = dy / d; paul.x = qx + nx * r; paul.y = qy + ny * r; }
+        else {
+          const l = paul.x - b.x, rt = b.x + b.w - paul.x, t = paul.y - b.y, bt = b.y + b.h - paul.y, m = Math.min(l, rt, t, bt);
+          if (m === l) { nx = -1; ny = 0; paul.x = b.x - r; } else if (m === rt) { nx = 1; ny = 0; paul.x = b.x + b.w + r; }
+          else if (m === t) { nx = 0; ny = -1; paul.y = b.y - r; } else { nx = 0; ny = 1; paul.y = b.y + b.h + r; }
+        }
+        const dot = this.vx * nx + this.vy * ny;
+        if (dot < 0) { this.vx -= 2 * dot * nx; this.vy -= 2 * dot * ny; }
+        this.normalize(); this.impact(Math.atan2(ny, nx)); this.hitBrick(b);
+        break;
+      }
+      if (this.state !== 'play') return;
+      if (paul.y - r > A.aB + 10) { this.lose(); return; }
+    }
+  },
+  normalize() {   // velocità costante e mai troppo orizzontale
+    const s = this.speed, m = Math.hypot(this.vx, this.vy) || 1;
+    let vx = this.vx / m * s, vy = this.vy / m * s; const minVy = s * 0.32;
+    if (Math.abs(vy) < minVy) { vy = (vy < 0 ? -1 : 1) * minVy; vx = (vx < 0 ? -1 : 1) * Math.sqrt(s * s - vy * vy); }
+    this.vx = vx; this.vy = vy;
+  },
+  impact(a) { paul.sqAngle = a; paul.sq.target = 0; paul.sq.vel -= 2.6; this.impT = 0.12; },
+  paddleBounce() {
+    const pd = this.pad, r = this.r();
+    const off = clamp((paul.x - pd.x) / (pd.w / 2 + r * 0.8), -1, 1);
+    let a = off * CONFIG.arkanoid.maxAngle * Math.PI / 180;
+    // aiuto invisibile: se restano pochi blocchi da un po', il rimbalzo li cerca
+    const alive = this.bricks.filter(b => b.alive);
+    if (alive.length && alive.length <= 2 && time - this.lastBreak > 5) {
+      const t = alive.reduce((m, b) => Math.abs(b.x + b.w / 2 - paul.x) < Math.abs(m.x + m.w / 2 - paul.x) ? b : m);
+      const ta = Math.atan2(t.x + t.w / 2 - paul.x, paul.y - (t.y + t.h / 2));
+      a = lerp(a, clamp(ta, -1.05, 1.05), 0.65);
+    }
+    this.vx = Math.sin(a) * this.speed; this.vy = -Math.cos(a) * this.speed;
+    pd.sq.vel += 5; Sfx.paddle(); this.impact(-Math.PI / 2);
+  },
+  hitBrick(b) {
+    b.alive = false; b.d = 0; b.sh.vel += 5;
+    Sfx.brick(this.broken++); this.lastBreak = time; paul.scale.vel += 1.5;
+    track('block_destroyed', { n: this.broken });
+    if (this.bricks.every(x => !x.alive)) this.win();
+  },
+  lose() {        // nessun game over: Paul ricompare sulla barra
+    this.state = 'lost'; Sfx.boing(0.6);
+    label(TEXTS.s7.oops, L.cx, this.pad.top - L.H * 0.12, { size: 16, life: 1.2, rise: 14 });
+    run(async () => {
+      await tween(paul, { alpha: 0 }, 180);
+      await wait(420);
+      paul.x = this.pad.x; paul.y = this.pad.top - this.r(); paul.scale.v = 0.2; paul.scale.vel = 0; paul.scale.target = 1;
+      paul.alpha = 1; paul.sq.set(0); Sfx.respawn();
+      this.state = 'held'; this.launchT = 0.9;
+    });
+  },
+  win() {
+    this.state = 'win'; track('arkanoid_complete');
+    run(async () => {
+      await wait(140);
+      if (!this.copyCleared) { this.copyCleared = true; Copy.clear(); }
+      paul.eyes.mode = 'happy'; paul.eyes.lookX = 0; paul.eyes.lookY = 0; paul.sqAngle = 0; paul.sq.target = 0;
+      tween(this, { wallsA: 0 }, 500); tween(this.pad, { a: 0 }, 500);
+      const y0 = paul.y;
+      for (let i = 0; i < 2; i++) {      // rimbalzo celebrativo
+        paul.sq.vel -= 3;
+        await tween(paul, { y: y0 - L.H * 0.06 }, 230, Ease.outQuad);
+        await tween(paul, { y: y0 }, 210, Ease.inQuad);
+        paul.sq.vel += 4; Sfx.plop();
+      }
+      Sfx.victory();
+      // particelle geometriche che si separano e si ricompongono in Paul
+      const N = RM ? 12 : 26, parts = [];
+      for (let i = 0; i < N; i++) parts.push({ ang: i / N * TAU + rand(-0.15, 0.15), dist: L.min * rand(0.14, 0.3), size: pr() * rand(0.18, 0.36), sq: i % 3 === 0, rot: rand(0, TAU) });
+      this.burst = { parts, p: 0, x: paul.x, y: paul.y }; paul.alpha = 0;
+      await tween(this.burst, { p: 1 }, 620, Ease.outCubic);
+      await wait(200);
+      await tween(this.burst, { p: 0 }, 520, Ease.inCubic);
+      this.burst = null; paul.alpha = 1; paul.scale.v = 0.6; paul.scale.vel = 0; paul.scale.target = 1; paul.sq.vel += 3; Sfx.respawn();
+      await wait(380);
+      paul.eyes.mode = 'open';
+      await tween(paul, { x: L.cx, y: L.H / 2 }, 650, Ease.inOutCubic);
+      await wait(250);
+      paul.scale.target = 0.86; await wait(260); paul.scale.target = 1;      // anticipazione
+      Sfx.swell();
+      // Espansione contenuta e dissolvenza: il fondo resta chiaro e continuo.
+      const endScale = RM ? 1 : Math.min(2.4, L.min * 0.18 / pr());
+      const duration = RM ? 350 : 1150;
+      const progress = { t: 0 };
+      const startScale = paul.extraScale;
+      paul.scale.set(1); paul.sq.set(0);
+      await tween(progress, { t: 1 }, duration, Ease.linear, { onUpdate: () => {
+        paul.extraScale = lerp(startScale, endScale, Ease.outCubic(progress.t));
+        paul.alpha = 1 - Ease.inOutSine(clamp((progress.t - 0.12) / 0.88, 0, 1));
+      } });
+      go(7);
+    });
+  },
+  draw(c) {
+    const A = this.A, pd = this.pad;
+    if (this.wallsA > 0) {
+      c.strokeStyle = wa(0.35 * this.wallsA); c.lineWidth = 2; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(A.aL, A.aB); c.lineTo(A.aL, A.aT); c.lineTo(A.aR, A.aT); c.lineTo(A.aR, A.aB); c.stroke();
+    }
+    for (const b of this.bricks) {
+      if (b.d >= 1) continue;
+      let s = b.sh.v, a = 1, sx = 0;
+      if (b.d >= 0) {
+        if (b.d < 0.35) sx = RM ? 0 : Math.sin(b.d * 60) * 3;
+        else { const k = (b.d - 0.35) / 0.65; s *= lerp(1, 0.5, k); a = 1 - k; }
+      }
+      const w = b.w * s, h = b.h * s, R = { x: b.x + b.w / 2 - w / 2 + sx, y: b.y + b.h / 2 - h / 2, w, h };
+      c.globalAlpha = a; c.fillStyle = WHITE; rr(c, R.x, R.y, R.w, R.h, 6); c.fill(); drawBrickMarks(c, R, 1); c.globalAlpha = 1;
+    }
+    if (pd.a > 0 && pd.w > 0) {
+      const q = clamp(pd.sq.v, -0.5, 0.5), w = pd.w * (1 + q * 0.12), h = pd.h * (1 - q * 0.45);
+      c.globalAlpha = pd.a; c.fillStyle = WHITE; rr(c, pd.x - w / 2, pd.top + (pd.h - h), w, h, h / 2); c.fill(); c.globalAlpha = 1;
+    }
+    if (this.state === 'held' && !this.moved) {   // suggerimento: frecce ai lati della barra
+      const ph = Math.sin(time * 4) * 4; c.strokeStyle = wa(0.6); c.lineWidth = 2; c.lineCap = 'round'; c.lineJoin = 'round';
+      const y = pd.top + pd.h / 2, lx = pd.x - pd.w / 2 - 16 - ph, rx = pd.x + pd.w / 2 + 16 + ph;
+      c.beginPath(); c.moveTo(lx + 6, y - 6); c.lineTo(lx, y); c.lineTo(lx + 6, y + 6); c.stroke();
+      c.beginPath(); c.moveTo(rx - 6, y - 6); c.lineTo(rx, y); c.lineTo(rx - 6, y + 6); c.stroke();
+    }
+    if (this.burst) {
+      const B = this.burst; c.fillStyle = WHITE;
+      for (const p of B.parts) {
+        const x = B.x + Math.cos(p.ang) * p.dist * B.p, y = B.y + Math.sin(p.ang) * p.dist * B.p, sz = p.size * (0.6 + 0.4 * B.p);
+        c.save(); c.translate(x, y); c.rotate(p.rot + B.p * Math.PI);
+        if (p.sq) c.fillRect(-sz / 2, -sz / 2, sz, sz); else { c.beginPath(); c.arc(0, 0, sz / 2, 0, TAU); c.fill(); }
+        c.restore();
+      }
+    }
+    drawPaul(c);
+  }
+};
+
+/* ---------------- FINALE ---------------- */
+const finale = $('#finale'), finA = $('#finA'), finB = $('#finB');
+const FIN = {
+  name: 'finale', shown: false,
+  enter() {
+    if (this.shown) return;            // il finale compare una sola volta
+    this.shown = true; track('experience_complete');
+    finale.classList.add('on'); finale.scrollTop = 0; $('#soundBtn').classList.add('dark');
+    run(async () => {
+      finA.querySelector('.paulDot').classList.add('in');
+      await wait(380); finA.querySelector('.fA1').classList.add('in');
+      await wait(1300); finA.querySelector('.fA2').classList.add('in');
+      await wait(2300);
+      finA.classList.add('leave');
+      await wait(420);
+      finB.classList.add('on'); void finB.offsetWidth; finB.classList.add('show');
+    });
+  },
+  draw(c) { c.clearRect(0, 0, L.W, L.H); }
+};
+
+/* =====================================================================
+   MACCHINA A STATI
+   ===================================================================== */
+const SCENES = [S1, S2, S3, S4, S5, S6, S7, FIN];
+let cur = null, curIdx = -1;
+function go(i) {
+  if (cur) { if (cur.exit) cur.exit(); if (i === curIdx + 1) track('scene_complete', { scene: cur.name }); }
+  curIdx = i; cur = SCENES[i]; cur.enter();
+}
+function restart() {
+  runId++;                                  // annulla timer, tween e sequenze in corso
+  updateTimers(0); updateTweens(0);
+  Sound.stopAllLoops(); Copy.reset();
+  padEl.classList.remove('show'); padBar.classList.remove('show'); padNote.classList.remove('show'); Slider.hide();
+  finale.classList.remove('on'); finA.className = 'finA'; finB.className = 'finB';
+  finA.querySelectorAll('.in').forEach(n => n.classList.remove('in'));
+  $('#soundBtn').classList.remove('dark');
+  fx.labels.length = 0; fx.parts.length = 0; fx.ripples.length = 0;
+  Object.assign(world, { groundW: 0, groundA: 0, deskX: 0, deskY: 0, deskW: 0, deskA: 0, deskT: 3 });
+  FIN.shown = false; cur = null; curIdx = -1;
+  track('restart');
+  go(0);
+}
+
+/* =====================================================================
+   7. LAYOUT, LOOP E INPUT
+   ===================================================================== */
+function layout() {
+  const s = getComputedStyle($('#safe'));
+  L.st = parseFloat(s.paddingTop) || 0; L.sb = parseFloat(s.paddingBottom) || 0;
+  L.W = app.clientWidth; L.H = app.clientHeight; L.cx = L.W / 2; L.min = Math.min(L.W, L.H);
+  L.R = clamp(L.min * 0.05, 15, 26);
+  L.ground = Math.round(L.H * 0.7);
+  L.topZone = L.st + 56 + clamp(L.H * 0.2, 120, 190);
+  DPR = Math.min(window.devicePixelRatio || 1, 2.5);
+  cvs.width = Math.round(L.W * DPR); cvs.height = Math.round(L.H * DPR);
+}
+let rsT = null;
+function onResize() {
+  const oW = L.W, oH = L.H; layout();
+  if (!oW || (oW === L.W && oH === L.H)) return;
+  const sx = L.W / oW, sy = L.H / oH;
+  paul.x *= sx; paul.y *= sy; paul.r = L.R; world.deskX *= sx; world.deskY *= sy;
+  if (cur && cur.resize) cur.resize(sx, sy);
+}
+window.addEventListener('resize', () => { clearTimeout(rsT); rsT = setTimeout(onResize, 120); });
+
+let last = performance.now();
+function frame(now) {
+  let dt = (now - last) / 1000; last = now;
+  if (!(dt > 0)) dt = 0; if (dt > 0.05) dt = 0.05;
+  time += dt;
+  updateTimers(dt * 1000); updateTweens(dt * 1000);
+  const n = Math.max(1, Math.ceil(dt * 240)), h = dt / n;
+  for (let i = 0; i < n; i++) { paul.scale.update(h); paul.sq.update(h); }
+  updatePaulEyes(dt);
+  if (cur && cur.update) cur.update(dt);
+  updateFx(dt);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  ctx.globalAlpha = 1; ctx.clearRect(0, 0, L.W, L.H);
+  if (cur && cur.draw) cur.draw(ctx);
+  if (cur !== FIN) drawFx(ctx);
+  requestAnimationFrame(frame);
+}
+
+function pt(e) { const r = app.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+cvs.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  try { cvs.setPointerCapture(e.pointerId); } catch (_) {}
+  if (cur && cur.down) cur.down(pt(e), e);
+});
+cvs.addEventListener('pointermove', e => { if (cur && cur.move) cur.move(pt(e), e); });
+const up = e => { if (cur && cur.up) cur.up(pt(e), e); };
+cvs.addEventListener('pointerup', up); cvs.addEventListener('pointercancel', up);
+cvs.addEventListener('contextmenu', e => e.preventDefault());
+
+padCanvas.addEventListener('pointerdown', e => S3.padDown(e));
+padCanvas.addEventListener('pointermove', e => S3.padMove(e));
+padCanvas.addEventListener('pointerup', e => S3.padUp(e));
+padCanvas.addEventListener('pointercancel', e => S3.padUp(e));
+btnUndo.addEventListener('click', () => S3.undo());
+btnClear.addEventListener('click', () => S3.clearPad());
+btnServe.addEventListener('click', () => S3.serve());
+Slider.bind();
+
+window.addEventListener('keydown', e => {
+  if (e.target.closest && e.target.closest('#slider, #pad, #padBar, button, a')) return;
+  if (cur && cur.key && cur.key(e.key)) e.preventDefault();
+});
+
+// L'audio parte solo dopo un gesto volontario (mai all'apertura)
+['pointerdown', 'touchend', 'click', 'keydown'].forEach(ev =>
+  window.addEventListener(ev, () => { if (Sound.enabled) Sound.init(); }, { capture: true, passive: true }));
+document.addEventListener('visibilitychange', () => {
+  if (!Sound.ctx) return;
+  if (document.hidden) Sound.ctx.suspend().catch(() => {});
+  else if (Sound.enabled) Sound.ctx.resume().catch(() => {});
+});
+const soundBtn = $('#soundBtn');
+soundBtn.addEventListener('click', () => {
+  Sound.setEnabled(!Sound.enabled);
+  if (Sound.enabled) { Sound.init(); Sfx.ui(); }
+  soundBtn.classList.toggle('muted', !Sound.enabled);
+  soundBtn.setAttribute('aria-label', Sound.enabled ? TEXTS.sound.on : TEXTS.sound.off);
+  soundBtn.setAttribute('aria-pressed', String(!Sound.enabled));
+});
+
+/* Testi statici e configurazione nell'HTML */
+function fillTexts() {
+  padNote.textContent = TEXTS.s3.notice;
+  if (PRIVACY_URL) {
+    const a = document.createElement('a'); a.href = PRIVACY_URL; a.target = '_blank'; a.rel = 'noopener noreferrer';
+    a.textContent = TEXTS.s3.privacy; padNote.append(' ', a);
+  }
+  const root = document.documentElement.style;
+  root.setProperty('--blue', BLUE); root.setProperty('--white', WHITE);
+  root.setProperty('--blue-rgb', BLUE_RGB); root.setProperty('--white-rgb', WHITE_RGB);
+  $('#brandTag').textContent = TEXTS.brandTag;
+  btnUndo.textContent = TEXTS.s3.undo; btnClear.textContent = TEXTS.s3.clear; btnServe.textContent = TEXTS.s3.serve;
+  $('#slider .lo').textContent = TEXTS.s4.lo; $('#slider .hi').textContent = TEXTS.s4.hi;
+  $('#slider').setAttribute('aria-label', TEXTS.s4.label);
+  soundBtn.setAttribute('aria-label', TEXTS.sound.on);
+  const F = TEXTS.fin;
+  $('.fA1').textContent = F.a1; $('.fA2').textContent = F.a2;
+  $('.fOffer').textContent = F.offer; $('.fDesc').textContent = F.desc; $('.fAsk').textContent = F.ask;
+  const ig = $('#igBtn'); $('#igBtn span').textContent = F.cta; ig.href = NEGEN_INSTAGRAM_URL;
+  ig.addEventListener('click', () => track('instagram_click'));   // click registrato, nessun follow simulato
+  $('.o1').textContent = F.o1; $('.o2').textContent = F.o2; $('.o3').textContent = F.o3;
+  $('#replay').textContent = '↺ ' + F.replay;
+  $('#replay').addEventListener('click', restart);
+}
+
+fillTexts();
+layout();
+resetPaul();
+go(0);
+requestAnimationFrame(t => { last = t; frame(t); });
+</script>
+</body>
+</html>
